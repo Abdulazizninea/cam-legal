@@ -71,3 +71,5 @@ a.k-sub:hover { color: var(--green); }
   .cols .card { margin-bottom: 16px; }
   .stamp { display: none; }
 }
+
+[hidden] { display: none !important; }
