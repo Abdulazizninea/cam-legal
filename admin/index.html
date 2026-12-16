@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة التحكم — CAM</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E1116">
+<link rel="icon" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <img class="logo" src="../logo.svg" alt="CAM" width="72" height="26">
+  <span class="title">لوحة التحكم</span>
+  <span class="grow"></span>
+  <span class="stamp" id="stamp"></span>
+  <button class="ghost" id="refresh" type="button" hidden><i class="ph-fill ph-arrow-clockwise"></i>تحديث</button>
+  <button class="ghost" id="out" type="button" hidden><i class="ph-fill ph-sign-out"></i>خروج</button>
+</div></header>
+
+<main>
+  <!-- الدخول: إيميل ثم رمز -->
+  <section class="login" id="login" hidden>
+    <h1>ادخل بإيميلك</h1>
+    <p class="dim">نرسل لك رمز من 6 أرقام. اللوحة تفتح لحساب صاحب التطبيق بس.</p>
+    <form id="f-email" class="row">
+      <input id="email" type="email" required autocomplete="email" placeholder="you@example.com" dir="ltr">
+      <button class="primary" type="submit">أرسل الرمز</button>
+    </form>
+    <form id="f-code" class="row" hidden>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" dir="ltr">
+      <button class="primary" type="submit">ادخل</button>
+    </form>
+    <p class="err" id="login-err"></p>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="kpis">
+      <div class="kpi hero">
+        <span class="k-label"><i class="ph-fill ph-users-three"></i>الحسابات</span>
+        <span class="k-num" id="k-accounts">–</span>
+        <span class="k-sub" id="k-accounts-sub"></span>
+      </div>
+      <div class="kpi">
+        <span class="k-label"><i class="ph-fill ph-sun"></i>فتحوا التطبيق اليوم</span>
+        <span class="k-num" id="k-today">–</span>
+      </div>
+      <div class="kpi">
+        <span class="k-label"><i class="ph-fill ph-calendar-check"></i>هالأسبوع</span>
+        <span class="k-num" id="k-week">–</span>
+      </div>
+      <div class="kpi">
+        <span class="k-label"><i class="ph-fill ph-download-simple"></i>التحميلات</span>
+        <span class="k-num" id="k-downloads">–</span>
+        <a class="k-sub" href="https://appstoreconnect.apple.com/analytics/app/d30/6830940596/overview" target="_blank" rel="noopener">App Store Connect ↗</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>حسابات جديدة</h2><span class="dim">آخر 30 يوم</span></div>
+      <div class="chart" id="chart" role="img"></div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+
+    <div class="cols">
+      <div class="card">
+        <div class="card-head"><h2><i class="ph-fill ph-chat-circle-text"></i>الملاحظات</h2><span class="pill" id="fb-new" hidden></span></div>
+        <ul class="list" id="feedback"></ul>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2><i class="ph-fill ph-bug"></i>الأخطاء</h2><span class="dim">آخر 7 أيام</span></div>
+        <ul class="list" id="errors"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="admin.js?v=1"></script>
+</body>
+</html>
