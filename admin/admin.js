@@ -1,27 +1,42 @@
-// لوحة تحكم CAM: دخول بإيميل + رمز (Supabase Auth)، والأرقام من alshilla_admin_stats (السيرفر يرفض أي حساب مو مدير).
+// لوحة تحكم CAM: دخول بإيميل + رمز (Supabase Auth)، وكل الأرقام من alshilla_admin_stats (السيرفر يرفض أي حساب مو مدير).
+// ما فيه أرقام وهمية: كل اللي يطلع هنا من قاعدة البيانات.
 const SUPA = 'https://skcuwkyrxirfijpremxi.supabase.co';
 const KEY = 'sb_publishable_lBh6AxCyrFfqRXmDSTTonQ_w30te2CK';
+const LOGOS = `${SUPA}/storage/v1/object/public/alshilla-logos/`;
 const SESSION = 'cam-admin-session';
 const SEEN = 'cam-admin-seen-feedback';
-const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = (id) => document.getElementById(id);
+const SECTIONS = ['overview', 'users', 'predict', 'notify', 'issues', 'server'];
+
 const KIND = { idea: 'فكرة', bug: 'مشكلة', wrong: 'معلومة غلط', other: 'ثاني' };
+const PROVIDER = { apple: 'Apple', google: 'Google', email: 'إيميل' };
+const PLATFORM = { ios: 'آيفون', android: 'أندرويد' };
+const PUSH_KIND = {
+  goal: 'هدف', sub: 'تبديل', yellow: 'إنذار', red: 'طرد', lineups: 'التشكيلة', kickoff: 'بداية الماتش', soon: 'قربت تبدأ',
+  half_time: 'نهاية الشوط الأول', second_half: 'الشوط الثاني', full_time: 'نهاية الماتش', var: 'مراجعة VAR', var_decision: 'قرار VAR',
+  goal_cancelled: 'هدف ملغي', missed_penalty: 'ضربة جزاء ضايعة',
+};
+const SYNC = {
+  live: 'النتائج المباشرة', details: 'تفاصيل الماتشات', daily: 'الجدول اليومي', standings: 'الترتيب',
+  fantasy_stats: 'أرقام اللاعبين', horizon: 'الماتشات الجاية', season_catalog: 'بيانات الموسم',
+};
 
 let session = null;
+let stats = null;
+let userFilter = 'all';
 try { session = JSON.parse(localStorage.getItem(SESSION)); } catch { session = null; }
 
+/* ---------- الدخول ---------- */
 async function auth(path, body) {
   const res = await fetch(`${SUPA}/auth/v1/${path}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.msg || data.error_description || data.message || res.status);
   return data;
 }
-
 function keep(data) {
   session = { access: data.access_token, refresh: data.refresh_token, exp: Date.now() + (data.expires_in - 60) * 1000 };
   localStorage.setItem(SESSION, JSON.stringify(session));
 }
-
 async function token() {
   if (!session) return null;
   if (Date.now() > session.exp) {
@@ -30,17 +45,14 @@ async function token() {
   }
   return session.access;
 }
-
 function signOut() {
   session = null;
   localStorage.removeItem(SESSION);
   show('login');
 }
-
 function show(which) {
   $('login').hidden = which !== 'login';
   $('dash').hidden = which !== 'dash';
-  $('out').hidden = $('refresh').hidden = which !== 'dash' || DEMO;
 }
 
 $('f-email').addEventListener('submit', async (e) => {
@@ -53,7 +65,6 @@ $('f-email').addEventListener('submit', async (e) => {
   } catch (err) { $('login-err').textContent = `ما انرسل الرمز: ${err.message}`; }
   btn.disabled = false;
 });
-
 $('f-code').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('login-err').textContent = '';
@@ -62,131 +73,255 @@ $('f-code').addEventListener('submit', async (e) => {
     load();
   } catch { $('login-err').textContent = 'الرمز غلط أو انتهى.'; }
 });
-
 $('out').addEventListener('click', signOut);
 $('refresh').addEventListener('click', () => load());
 
-async function fetchStats() {
-  if (DEMO) return demo();
+async function load() {
   const t = await token();
-  if (!t) return null;
+  if (!t) return show('login');
   const res = await fetch(`${SUPA}/rest/v1/rpc/alshilla_admin_stats`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: '{}' });
-  if (res.status === 401) { signOut(); return null; }
+  if (res.status === 401) return signOut();
   if (!res.ok) {
     signOut();
     $('login-err').textContent = 'هالحساب ما عنده صلاحية على اللوحة.';
-    return null;
+    return;
   }
-  return res.json();
+  render(await res.json());
 }
 
-async function load() {
-  const s = await fetchStats();
-  if (!s) return;
-  show('dash');
-  render(s);
+/* ---------- التنقل بين الأقسام ---------- */
+function route() {
+  const s = SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  SECTIONS.forEach((x) => { $(`s-${x}`).hidden = x !== s; });
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.s === s));
+  if (stats) requestAnimationFrame(() => charts(stats)); // الرسم يحتاج عرض القسم الظاهر.
 }
+window.addEventListener('hashchange', route);
 
+/* ---------- أدوات ---------- */
 const fmt = new Intl.NumberFormat('en-US');
-const ago = (iso) => {
-  const m = Math.round((Date.now() - new Date(iso)) / 60000);
-  if (m < 1) return 'الحين';
-  if (m < 60) return `قبل ${m} د`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `قبل ${h} س`;
-  return new Date(iso).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' });
-};
+const n = (v) => fmt.format(v ?? 0);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
-function render(s) {
-  $('k-accounts').textContent = fmt.format(s.accounts);
-  $('k-accounts-sub').innerHTML = s.accounts_week ? `<span class="up">+${s.accounts_week}</span> هالأسبوع` : 'ما فيه جديد هالأسبوع';
-  $('k-today').textContent = fmt.format(s.active_today);
-  $('k-week').textContent = fmt.format(s.active_week);
-  $('k-downloads').textContent = s.downloads == null ? '–' : fmt.format(s.downloads);
-  $('stamp').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  chart(s.signups);
-  feedback(s.feedback);
-  errors(s.errors);
+const day = (iso, year = true) => new Date(iso).toLocaleDateString('ar-SA-u-nu-latn-ca-gregory', { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) });
+const time = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return 'الحين';
+  const m = Math.round(s / 60);
+  if (m < 60) return `قبل ${m} ${m <= 10 && m > 2 ? 'دقايق' : 'دقيقة'}`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `قبل ${h} ${h <= 10 && h > 2 ? 'ساعات' : 'ساعة'}`;
+  const d = Math.round(h / 24);
+  return `قبل ${d} ${d <= 10 && d > 2 ? 'أيام' : 'يوم'}`;
+}
+// «كل كم» من جدول cron، بالعربي.
+function every(cron) {
+  if (/^\d+ seconds$/.test(cron)) return `${parseInt(cron, 10)} ثانية`;
+  const [mi, ho, dm, mo, dw] = cron.split(' ');
+  if (cron === '* * * * *') return 'دقيقة';
+  if (/^\*\/\d+$/.test(mi) && ho === '*') return `${mi.slice(2)} دقايق`;
+  if (/^\d+$/.test(mi) && ho === '*') return 'ساعة';
+  if (/^\d+$/.test(mi) && /^\*\/\d+$/.test(ho)) return `${ho.slice(2)} ساعات`;
+  if (dw !== '*' && dm === '*' && mo === '*') return 'أسبوع';
+  if (/^\d+$/.test(ho) || ho.includes('-')) return 'يوم';
+  return cron;
 }
 
-function chart(days) {
-  const box = $('chart');
-  const W = box.clientWidth || 800, H = 160, pad = 22;
+/* ---------- العرض ---------- */
+function render(s) {
+  stats = s;
+  show('dash');
+  $('stamp').textContent = `آخر تحديث ${time(new Date().toISOString())}`;
+  $('ov-date').textContent = day(new Date().toISOString());
+  overview(s);
+  users(s);
+  predict(s.predict);
+  notify(s.notify);
+  issues(s);
+  server(s.server);
+  route();
+}
+
+function overview(s) {
+  $('k-accounts').textContent = n(s.accounts);
+  $('k-accounts-sub').innerHTML = s.accounts_week ? `<span class="up">+${s.accounts_week}</span> آخر 7 أيام` : 'ما فيه جديد آخر 7 أيام';
+  $('k-today').textContent = n(s.active_today);
+  $('k-week').textContent = n(s.active_week);
+  $('k-month').textContent = n(s.active_month);
+  const prov = Object.entries(s.providers || {}).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...prov.map((p) => p[1]));
+  $('ov-providers').innerHTML = prov.map(([k, v]) => `
+    <div class="bar-row"><span>${PROVIDER[k] || esc(k)}</span><span class="track"><span class="fill" style="width:${(v / max) * 100}%"></span></span><span class="num">${v}</span></div>`).join('')
+    || '<p class="faint">ما فيه حسابات.</p>';
+  $('ov-quota').innerHTML = meter(s.server.quota);
+}
+
+function meter(q) {
+  if (!q) return '<p class="faint">ما فيه قراءة لليوم.</p>';
+  const pct = q.limit ? (q.used / q.limit) * 100 : 0;
+  return `<div class="meter">
+    <div class="big"><span class="k-num num">${n(q.used)}</span><span class="dim">من <span class="num">${n(q.limit)}</span> طلب</span></div>
+    <div class="track"><div class="fill ${pct > 85 ? 'hot' : pct > 60 ? 'warn' : ''}" style="width:${Math.max(0.5, Math.min(100, pct))}%"></div></div>
+    <span class="k-sub"><span class="num">${pct.toFixed(1)}%</span> من حد اليوم · الباقي <span class="num">${n(q.limit - q.used)}</span></span>
+  </div>`;
+}
+
+function users(s) {
+  const list = s.users || [];
+  $('n-users').textContent = list.length;
+  const filters = [['all', 'الكل', list.length]];
+  for (const [k, label] of Object.entries(PROVIDER)) {
+    const c = list.filter((u) => u.provider === k).length;
+    if (c) filters.push([k, label, c]);
+  }
+  const ios = list.filter((u) => u.platform === 'ios').length;
+  const android = list.filter((u) => u.platform === 'android').length;
+  if (ios) filters.push(['ios', PLATFORM.ios, ios]);
+  if (android) filters.push(['android', PLATFORM.android, android]);
+  if (!filters.some((f) => f[0] === userFilter)) userFilter = 'all';
+  $('u-filter').innerHTML = filters.map(([k, label, c]) => `<button class="chip ${k === userFilter ? 'on' : ''}" data-f="${k}" type="button">${label}<span class="num">${c}</span></button>`).join('');
+  $('u-filter').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { userFilter = b.dataset.f; users(stats); }));
+
+  const rows = list.filter((u) => userFilter === 'all' || u.provider === userFilter || u.platform === userFilter);
+  $('u-rows').innerHTML = rows.length ? rows.map((u) => {
+    const name = u.name || (u.member_no ? `مشجع #${u.member_no}` : 'بدون اسم');
+    return `<tr>
+      <td><div class="user"><span class="avatar">${esc((u.name || '؟').trim().charAt(0))}</span>
+        <div><span class="cell-main">${esc(name)}</span><span class="cell-sub">${esc(u.email || '')}</span></div></div></td>
+      <td><span class="cell-main">${day(u.joined)}</span><span class="cell-sub">${ago(u.joined)}</span></td>
+      <td>${u.seen ? `<span class="cell-main">${ago(u.seen)}</span><span class="cell-sub">${day(u.seen)}${u.seen_app ? '' : ' · آخر دخول'}</span>` : '<span class="faint">–</span>'}</td>
+      <td><span class="cell-main">${u.platform ? PLATFORM[u.platform] || esc(u.platform) : '<span class="faint">ما نعرف</span>'}</span>
+        <span class="cell-sub">${PROVIDER[u.provider] || esc(u.provider)} · ${u.push ? 'الإشعارات شغالة' : 'بدون إشعارات'}</span></td>
+      <td class="c">${u.teams}</td>
+      <td class="c">${u.picks}</td>
+    </tr>`;
+  }).join('') : '<tr class="empty"><td colspan="6">ما فيه أحد بهالفلتر.</td></tr>';
+
+  $('u-teams').innerHTML = (s.top_teams || []).map((t) => `
+    <div class="team">${t.logo ? `<img src="${LOGOS}${esc(t.logo)}" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span><b class="num">${t.n}</b></div>`).join('')
+    || '<p class="faint">ما أحد اختار فرق للحين.</p>';
+}
+
+function predict(p) {
+  $('p-picks').textContent = n(p.picks);
+  $('p-players').textContent = n(p.players);
+  $('p-leagues').textContent = n(p.leagues);
+  $('p-cards').textContent = n(p.fan_cards);
+  const weeks = [...(p.weeks || [])].reverse();
+  $('p-weeks').innerHTML = weeks.length ? weeks.map((w) => `<tr>
+      <td><span class="cell-main">الأسبوع ${w.week}</span></td>
+      <td class="num">${n(w.picks)}</td><td class="num">${n(w.players)}</td>
+      <td class="num">${w.players ? (w.picks / w.players).toFixed(1) : '–'} <span class="faint">لكل لاعب</span></td>
+    </tr>`).join('') : '<tr class="empty"><td colspan="4">ما فيه توقعات للحين.</td></tr>';
+}
+
+function notify(x) {
+  $('n-today').textContent = n(x.delivered_today);
+  $('n-failed').innerHTML = x.failed_week ? `<span class="bad">${n(x.failed_week)}</span> ما وصلت آخر 7 أيام` : 'كلها وصلت آخر 7 أيام';
+  $('n-devices').textContent = n(x.devices);
+  $('n-la').textContent = n(x.live_activities);
+  $('n-widgets').textContent = n(x.widgets);
+  $('n-kinds').innerHTML = (x.kinds || []).length ? x.kinds.map((k) => `<tr>
+      <td><span class="cell-main">${PUSH_KIND[k.kind] || esc(k.kind)}</span></td>
+      <td class="num">${n(k.events)}</td><td class="num"><b>${n(k.ok)}</b></td>
+    </tr>`).join('') : '<tr class="empty"><td colspan="3">ما انرسل شي آخر 7 أيام.</td></tr>';
+}
+
+function issues(s) {
+  const seen = Number(localStorage.getItem(SEEN) || 0);
+  const items = s.feedback || [];
+  const fresh = items.filter((f) => f.id > seen).length;
+  $('fb-new').hidden = !fresh;
+  $('fb-new').textContent = `${fresh} جديدة`;
+  $('n-issues').hidden = !fresh;
+  $('n-issues').textContent = fresh;
+  document.title = fresh ? `(${fresh}) لوحة التحكم — CAM` : 'لوحة التحكم — CAM';
+  $('feedback').innerHTML = items.length ? items.map((f) => `
+    <li>
+      <div class="meta">${f.id > seen ? '<span class="new-dot"></span>' : ''}<span class="tag ${f.kind}">${KIND[f.kind] || esc(f.kind)}</span><span>${esc(f.name || 'بدون اسم')}</span><span>·</span><span>${ago(f.at)}</span>${f.version ? `<span>·</span><span class="num">${esc(f.version)}</span>` : ''}</div>
+      <p class="body">${esc(f.body)}</p>
+    </li>`).join('') : '<li class="empty">ما وصلت ملاحظات للحين.</li>';
+  // تنحسب مقروءة بعد ما تفتح قسمها.
+  if (items.length && location.hash === '#issues') setTimeout(() => localStorage.setItem(SEEN, String(Math.max(...items.map((f) => f.id)))), 4000);
+
+  const errs = s.errors || [];
+  $('errors').innerHTML = errs.length ? errs.map((e) => `
+    <li>
+      <div class="meta"><span class="count">×${e.n}</span><span>·</span><span>${e.users} ${e.users === 1 ? 'شخص' : 'أشخاص'}</span><span>·</span><span>آخرها ${ago(e.last)}</span>${e.version ? `<span>·</span><span class="num">${esc(e.version)}</span>` : ''}${e.fatal ? '<span class="tag bug">قفّل التطبيق</span>' : ''}</div>
+      <p class="body err-msg">${esc(e.message)}</p>
+      ${e.stack ? `<details><summary>التفاصيل</summary><pre>${esc(e.stack)}</pre></details>` : ''}
+    </li>`).join('') : '<li class="empty">ما فيه أخطاء آخر 7 أيام.</li>';
+}
+
+function server(sv) {
+  $('sv-quota').innerHTML = meter(sv.quota);
+  $('sv-live').textContent = `${sv.matches_live} ماتش مباشر الحين · ${sv.matches_today} ماتش اليوم`;
+  $('sv-syncs').innerHTML = (sv.syncs || []).map((x) => {
+    const late = x.kind === 'live' && Date.now() - new Date(x.run) > 5 * 60000;
+    const cls = x.error ? 'fail' : late ? 'run' : 'ok';
+    return `<div class="sync"><span class="status ${cls}">${SYNC[x.kind] || esc(x.kind)}</span>
+      <span class="cell-sub">${x.error ? esc(x.error) : `آخر تشغيل ${ago(x.run)}`}</span></div>`;
+  }).join('');
+  const jobs = sv.jobs || [];
+  const failing = jobs.filter((j) => j.status === 'failed' || j.failed > 0);
+  $('n-server').hidden = !failing.length;
+  $('sv-jobs').innerHTML = jobs.map((j) => {
+    const st = j.status === 'succeeded' ? ['ok', 'شغالة'] : j.status === 'failed' ? ['fail', 'فشلت'] : j.status === 'running' ? ['run', 'تشتغل الحين'] : ['', 'ما اشتغلت قريب'];
+    return `<tr>
+      <td><span class="cell-main mono">${esc(j.name.replace(/^alshilla-/, ''))}</span>${j.message ? `<span class="cell-sub">${esc(j.message)}</span>` : ''}</td>
+      <td>${every(j.schedule)}</td>
+      <td>${j.at ? `<span class="cell-main">${ago(j.at)}</span><span class="cell-sub num">${time(j.at)}</span>` : '<span class="faint">–</span>'}</td>
+      <td class="num">${j.ms != null ? `${n(j.ms)} ms` : '–'}</td>
+      <td><span class="status ${st[0]}">${st[1]}</span>${j.failed ? ` <span class="tag fail">${j.failed} فشل</span>` : ''}</td>
+    </tr>`;
+  }).join('');
+  $('sv-note').textContent = sv.runs_since
+    ? `الحالة من آخر التشغيلات (من ${ago(sv.runs_since).replace('قبل ', '')} لين الحين). المهام اليومية والأسبوعية تطلع «ما اشتغلت قريب» لين يجي وقتها.`
+    : '';
+}
+
+/* ---------- الرسوم ---------- */
+function charts(s) {
+  if (!$('s-overview').hidden) bars('c-signups', s.signups, ['حساب', 'حسابات']);
+  if (!$('s-notify').hidden) bars('c-notify', s.notify.days, ['إشعار', 'إشعار']);
+}
+function bars(id, days, unit) {
+  const box = $(id);
+  if (!box || !days) return;
+  const W = box.clientWidth || 800, H = 170, pad = 22;
   const max = Math.max(1, ...days.map((d) => d.n));
-  const step = W / days.length, bw = Math.max(2, step - 2);
-  // الأحدث يمين (عربي): اليوم الأول يسار.
+  const step = W / days.length, bw = Math.max(2, Math.min(28, step - 4));
+  // الأحدث يمين (عربي).
   let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`;
   days.forEach((d, i) => {
-    const x = W - (i + 1) * step + 1;
+    const x = W - (i + 1) * step + (step - bw) / 2;
     const h = d.n ? Math.max(4, (d.n / max) * (H - pad - 8)) : 0;
     const y = H - pad - h;
-    svg += `<rect class="hit" x="${x - 1}" y="0" width="${step}" height="${H - pad}" data-i="${i}"/>`;
     if (h) svg += `<path class="bar" data-i="${i}" d="M${x},${H - pad} V${y + 4} Q${x},${y} ${x + 4},${y} H${x + bw - 4} Q${x + bw},${y} ${x + bw},${y + 4} V${H - pad} Z"/>`;
+    svg += `<rect class="hit" x="${W - (i + 1) * step}" y="0" width="${step}" height="${H - pad}" data-i="${i}"/>`;
   });
   svg += `<line class="base" x1="0" x2="${W}" y1="${H - pad}" y2="${H - pad}"/>`;
   [0, Math.floor(days.length / 2), days.length - 1].forEach((i) => {
-    const x = W - (i + 0.5) * step;
-    svg += `<text class="ax" x="${x}" y="${H - 6}" text-anchor="middle">${label(days[i].d)}</text>`;
+    svg += `<text class="ax" x="${W - (i + 0.5) * step}" y="${H - 6}" text-anchor="middle">${day(days[i].d, false)}</text>`;
   });
   box.innerHTML = svg + '</svg>';
-  box.setAttribute('aria-label', `حسابات جديدة آخر 30 يوم: المجموع ${days.reduce((a, d) => a + d.n, 0)}`);
+  box.setAttribute('aria-label', `المجموع ${days.reduce((a, d) => a + d.n, 0)}`);
   const tip = $('tip');
   box.querySelectorAll('.hit').forEach((el) => {
     el.addEventListener('mouseenter', () => {
       const i = +el.dataset.i, d = days[i];
       box.querySelectorAll('.bar').forEach((b) => b.classList.toggle('on', +b.dataset.i === i));
-      tip.innerHTML = `${label(d.d)} · <b>${d.n}</b> ${d.n === 1 ? 'حساب' : 'حسابات'}`;
-      const r = el.getBoundingClientRect(), c = box.parentElement.getBoundingClientRect();
-      tip.style.right = `${c.right - r.right + r.width / 2}px`;
-      tip.style.top = `${r.top - c.top + 40}px`;
+      tip.innerHTML = `${day(d.d, false)} · <b>${n(d.n)}</b> ${d.n === 1 ? unit[0] : unit[1]}`;
+      const r = el.getBoundingClientRect();
+      tip.style.left = `${r.left + r.width / 2}px`;
+      tip.style.top = `${r.top + 30}px`;
+      tip.style.transform = 'translate(-50%, -100%)';
       tip.hidden = false;
     });
     el.addEventListener('mouseleave', () => { tip.hidden = true; box.querySelectorAll('.bar.on').forEach((b) => b.classList.remove('on')); });
   });
 }
-const label = (d) => new Date(d).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' });
+window.addEventListener('resize', () => { if (stats) charts(stats); });
 
-function feedback(items) {
-  const seen = Number(localStorage.getItem(SEEN) || 0);
-  const fresh = items.filter((f) => f.id > seen).length;
-  $('fb-new').hidden = !fresh;
-  $('fb-new').textContent = `${fresh} جديدة`;
-  document.title = fresh ? `(${fresh}) لوحة التحكم — CAM` : 'لوحة التحكم — CAM';
-  $('feedback').innerHTML = items.length ? items.map((f) => `
-    <li>
-      <div class="meta">${f.id > seen ? '<span class="new-dot"></span>' : ''}<span class="tag ${f.kind}">${KIND[f.kind] || f.kind}</span><span>${esc(f.name || 'بدون اسم')}</span><span>·</span><span>${ago(f.at)}</span>${f.version ? `<span>·</span><span class="num">${esc(f.version)}</span>` : ''}</div>
-      <p class="body">${esc(f.body)}</p>
-    </li>`).join('') : '<li class="empty">ما وصلت ملاحظات للحين.</li>';
-  if (items.length && !DEMO) setTimeout(() => localStorage.setItem(SEEN, String(Math.max(...items.map((f) => f.id)))), 4000);
-}
-
-function errors(items) {
-  $('errors').innerHTML = items.length ? items.map((e) => `
-    <li>
-      <div class="meta"><span class="count">×${e.n}</span><span>·</span><span>${e.users} ${e.users === 1 ? 'شخص' : 'أشخاص'}</span><span>·</span><span>آخرها ${ago(e.last)}</span>${e.version ? `<span>·</span><span class="num">${esc(e.version)}</span>` : ''}${e.fatal ? '<span class="tag bug">قفّل التطبيق</span>' : ''}</div>
-      <p class="body err-msg">${esc(e.message)}</p>
-    </li>`).join('') : '<li class="empty">ما فيه أخطاء.</li>';
-}
-
-function demo() {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const n = [0, 1, 0, 2, 0, 0, 1, 3, 0, 1, 0, 0, 2, 1, 0, 0, 4, 2, 1, 0, 0, 1, 0, 2, 5, 3, 1, 0, 2, 1];
-  const ts = (min) => new Date(Date.now() - min * 60000).toISOString();
-  return {
-    accounts: 128, accounts_week: 9, active_today: 23, active_week: 61, downloads: null,
-    signups: n.map((v, i) => ({ d: new Date(today - i * 864e5).toISOString(), n: v })),
-    feedback: [
-      { id: 3, kind: 'idea', body: 'ودي تضيفون دوري يلو', name: 'سالم', at: ts(12), version: '1.0.1 (125)' },
-      { id: 2, kind: 'bug', body: 'إشعار الهدف وصلني متأخر دقيقتين', name: 'عزازي', at: ts(300), version: '1.0 (124)' },
-      { id: 1, kind: 'wrong', body: 'اسم اللاعب مكتوب غلط في تشكيلة الهلال', name: null, at: ts(3000), version: '1.0 (124)' },
-    ],
-    errors: [
-      { message: "TypeError: Cannot read property 'home' of undefined", n: 14, users: 3, last: ts(40), version: '1.0 (124)', fatal: false },
-      { message: 'Network request failed', n: 6, users: 4, last: ts(200), version: '1.0 (124)', fatal: false },
-    ],
-  };
-}
-
-if (DEMO || session) load(); else show('login');
-setInterval(() => { if (DEMO || session) load(); }, 60000);
+if (session) load(); else show('login');
+setInterval(() => { if (session) load(); }, 60000);

@@ -11,74 +11,164 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-<link rel="stylesheet" href="admin.css?v=2">
+<link rel="stylesheet" href="admin.css?v=4">
 </head>
 <body>
-<header class="top"><div class="top-in">
+
+<!-- الدخول: إيميل ثم رمز -->
+<section class="login" id="login" hidden>
   <img class="logo" src="../logo.svg" alt="CAM" width="72" height="26">
-  <span class="title">لوحة التحكم</span>
-  <span class="grow"></span>
-  <span class="stamp" id="stamp"></span>
-  <button class="ghost" id="refresh" type="button" hidden><i class="ph-fill ph-arrow-clockwise"></i>تحديث</button>
-  <button class="ghost" id="out" type="button" hidden><i class="ph-fill ph-sign-out"></i>خروج</button>
-</div></header>
+  <h1>لوحة التحكم</h1>
+  <p class="dim">نرسل لك رمز من 6 أرقام. اللوحة تفتح لحساب صاحب التطبيق بس.</p>
+  <form id="f-email" class="row">
+    <input id="email" type="email" required autocomplete="email" placeholder="you@example.com" dir="ltr">
+    <button class="primary" type="submit">أرسل الرمز</button>
+  </form>
+  <form id="f-code" class="row" hidden>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" dir="ltr">
+    <button class="primary" type="submit">ادخل</button>
+  </form>
+  <p class="err" id="login-err"></p>
+</section>
 
-<main>
-  <!-- الدخول: إيميل ثم رمز -->
-  <section class="login" id="login" hidden>
-    <h1>ادخل بإيميلك</h1>
-    <p class="dim">نرسل لك رمز من 6 أرقام. اللوحة تفتح لحساب صاحب التطبيق بس.</p>
-    <form id="f-email" class="row">
-      <input id="email" type="email" required autocomplete="email" placeholder="you@example.com" dir="ltr">
-      <button class="primary" type="submit">أرسل الرمز</button>
-    </form>
-    <form id="f-code" class="row" hidden>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" dir="ltr">
-      <button class="primary" type="submit">ادخل</button>
-    </form>
-    <p class="err" id="login-err"></p>
-  </section>
-
-  <section id="dash" hidden>
-    <div class="kpis">
-      <div class="kpi hero">
-        <span class="k-label"><i class="ph-fill ph-users-three"></i>الحسابات</span>
-        <span class="k-num" id="k-accounts">–</span>
-        <span class="k-sub" id="k-accounts-sub"></span>
-      </div>
-      <div class="kpi">
-        <span class="k-label"><i class="ph-fill ph-sun"></i>فتحوا التطبيق اليوم</span>
-        <span class="k-num" id="k-today">–</span>
-      </div>
-      <div class="kpi">
-        <span class="k-label"><i class="ph-fill ph-calendar-check"></i>هالأسبوع</span>
-        <span class="k-num" id="k-week">–</span>
-      </div>
-      <div class="kpi">
-        <span class="k-label"><i class="ph-fill ph-download-simple"></i>التحميلات</span>
-        <span class="k-num" id="k-downloads">–</span>
-        <a class="k-sub" href="https://appstoreconnect.apple.com/analytics/app/d30/6830940596/overview" target="_blank" rel="noopener">App Store Connect ↗</a>
-      </div>
+<div class="shell" id="dash" hidden>
+  <!-- الشريط الجانبي (يمين) -->
+  <aside class="side">
+    <div class="brand"><img class="logo" src="../logo.svg" alt="CAM" width="72" height="26"><span>لوحة التحكم</span></div>
+    <nav class="nav" id="nav">
+      <a href="#overview" data-s="overview"><i class="ph-fill ph-squares-four"></i><span>نظرة عامة</span></a>
+      <a href="#users" data-s="users"><i class="ph-fill ph-users-three"></i><span>المستخدمين</span><b class="n" id="n-users"></b></a>
+      <a href="#predict" data-s="predict"><i class="ph-fill ph-target"></i><span>التوقعات</span></a>
+      <a href="#notify" data-s="notify"><i class="ph-fill ph-bell-ringing"></i><span>الإشعارات</span></a>
+      <a href="#issues" data-s="issues"><i class="ph-fill ph-chat-circle-text"></i><span>الملاحظات والأخطاء</span><b class="n hot" id="n-issues" hidden></b></a>
+      <a href="#server" data-s="server"><i class="ph-fill ph-hard-drives"></i><span>السيرفر</span><b class="dot" id="n-server" hidden></b></a>
+    </nav>
+    <div class="side-foot">
+      <span class="stamp" id="stamp"></span>
+      <button class="ghost" id="refresh" type="button"><i class="ph-fill ph-arrow-clockwise"></i>تحديث</button>
+      <button class="ghost" id="out" type="button"><i class="ph-fill ph-sign-out"></i>خروج</button>
     </div>
+  </aside>
 
-    <div class="card">
-      <div class="card-head"><h2>حسابات جديدة</h2><span class="dim">آخر 30 يوم</span></div>
-      <div class="chart" id="chart" role="img"></div>
-      <div class="tip" id="tip" hidden></div>
-    </div>
-
-    <div class="cols">
-      <div class="card">
-        <div class="card-head"><h2><i class="ph-fill ph-chat-circle-text"></i>الملاحظات</h2><span class="pill" id="fb-new" hidden></span></div>
-        <ul class="list" id="feedback"></ul>
+  <main class="main">
+    <!-- نظرة عامة -->
+    <section class="page" id="s-overview">
+      <header class="page-head"><h1>نظرة عامة</h1><span class="dim" id="ov-date"></span></header>
+      <div class="kpis">
+        <div class="kpi hero"><span class="k-label"><i class="ph-fill ph-users-three"></i>الحسابات</span><span class="k-num" id="k-accounts"></span><span class="k-sub" id="k-accounts-sub"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-sun"></i>فتحوا التطبيق اليوم</span><span class="k-num" id="k-today"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-calendar-check"></i>آخر 7 أيام</span><span class="k-num" id="k-week"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-calendar-dots"></i>آخر 30 يوم</span><span class="k-num" id="k-month"></span></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2><i class="ph-fill ph-bug"></i>الأخطاء</h2><span class="dim">آخر 7 أيام</span></div>
-        <ul class="list" id="errors"></ul>
+        <div class="card-head"><h2>حسابات جديدة</h2><span class="dim">آخر 30 يوم</span></div>
+        <div class="chart" id="c-signups" role="img"></div>
       </div>
-    </div>
-  </section>
-</main>
-<script src="admin.js?v=1"></script>
+      <div class="cols">
+        <div class="card">
+          <div class="card-head"><h2><i class="ph-fill ph-key"></i>طريقة التسجيل</h2></div>
+          <div class="bars" id="ov-providers"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2><i class="ph-fill ph-plugs-connected"></i>API-Football اليوم</h2><a class="link" href="#server">السيرفر</a></div>
+          <div id="ov-quota"></div>
+        </div>
+      </div>
+      <p class="note">التحميلات ما تطلع هنا: Apple ما تعطيها إلا في <a href="https://appstoreconnect.apple.com/analytics/app/d30/6830940596/overview" target="_blank" rel="noopener">App Store Connect ↗</a>. «فتحوا التطبيق» تبدأ تنحسب من تحديث 17 ديسمبر.</p>
+    </section>
+
+    <!-- المستخدمين -->
+    <section class="page" id="s-users" hidden>
+      <header class="page-head"><h1>المستخدمين</h1><div class="chips" id="u-filter"></div></header>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>المستخدم</th><th>انضم</th><th>آخر نشاط</th><th>الجهاز</th><th class="c">فرق</th><th class="c">توقعات</th></tr></thead>
+          <tbody id="u-rows"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2><i class="ph-fill ph-heart"></i>أكثر الفرق المفضلة</h2></div>
+        <div class="teams" id="u-teams"></div>
+      </div>
+    </section>
+
+    <!-- التوقعات -->
+    <section class="page" id="s-predict" hidden>
+      <header class="page-head"><h1>التوقعات</h1></header>
+      <div class="kpis">
+        <div class="kpi hero"><span class="k-label"><i class="ph-fill ph-target"></i>توقعات</span><span class="k-num" id="p-picks"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-user"></i>لاعبين</span><span class="k-num" id="p-players"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-trophy"></i>دوريات خاصة</span><span class="k-num" id="p-leagues"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-identification-card"></i>بطاقات مشجعين</span><span class="k-num" id="p-cards"></span></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>الأسبوع</th><th>توقعات</th><th>لاعبين</th><th>المعدل</th></tr></thead>
+          <tbody id="p-weeks"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- الإشعارات -->
+    <section class="page" id="s-notify" hidden>
+      <header class="page-head"><h1>الإشعارات</h1></header>
+      <div class="kpis">
+        <div class="kpi hero"><span class="k-label"><i class="ph-fill ph-paper-plane-tilt"></i>وصلت اليوم</span><span class="k-num" id="n-today"></span><span class="k-sub" id="n-failed"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-device-mobile"></i>أجهزة مفعّلة</span><span class="k-num" id="n-devices"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-lightning"></i>نشاط مباشر</span><span class="k-num" id="n-la"></span></div>
+        <div class="kpi"><span class="k-label"><i class="ph-fill ph-squares-four"></i>ودجت</span><span class="k-num" id="n-widgets"></span></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>إشعارات وصلت</h2><span class="dim">آخر 14 يوم</span></div>
+        <div class="chart" id="c-notify" role="img"></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>النوع</th><th>أحداث</th><th>وصلت</th></tr></thead>
+          <tbody id="n-kinds"></tbody>
+        </table>
+      </div>
+      <p class="note">«أحداث» كل حدث صار بماتش، و«وصلت» عدد الإشعارات اللي وصلت فعلاً لأجهزة مشتركة فيه. آخر 7 أيام.</p>
+    </section>
+
+    <!-- الملاحظات والأخطاء -->
+    <section class="page" id="s-issues" hidden>
+      <header class="page-head"><h1>الملاحظات والأخطاء</h1></header>
+      <div class="cols">
+        <div class="card">
+          <div class="card-head"><h2><i class="ph-fill ph-chat-circle-text"></i>الملاحظات</h2><span class="pill" id="fb-new" hidden></span></div>
+          <ul class="list" id="feedback"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2><i class="ph-fill ph-bug"></i>أخطاء التطبيق</h2><span class="dim">آخر 7 أيام</span></div>
+          <ul class="list" id="errors"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- السيرفر -->
+    <section class="page" id="s-server" hidden>
+      <header class="page-head"><h1>السيرفر</h1><span class="dim" id="sv-live"></span></header>
+      <div class="card">
+        <div class="card-head"><h2><i class="ph-fill ph-plugs-connected"></i>استهلاك API-Football اليوم</h2><span class="dim">يتصفّر 3 الفجر</span></div>
+        <div id="sv-quota"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2><i class="ph-fill ph-arrows-clockwise"></i>جلب البيانات</h2></div>
+        <div id="sv-syncs" class="syncs"></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>المهمة</th><th>كل</th><th>آخر تشغيل</th><th>المدة</th><th>الحالة</th></tr></thead>
+          <tbody id="sv-jobs"></tbody>
+        </table>
+      </div>
+      <p class="note" id="sv-note"></p>
+    </section>
+  </main>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+<script src="admin.js?v=4"></script>
 </body>
 </html>
