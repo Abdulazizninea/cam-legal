@@ -155,3 +155,20 @@ input:focus { border-color: var(--green); }
 }
 
 [hidden] { display: none !important; }
+
+/* حالة التطبيق (أول شي في النظرة العامة) */
+.health { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 16px; }
+.health-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.health-head .status { font-size: 17px; }
+.health-head.fail { color: var(--red); } .health-head.run { color: var(--gold); }
+.health-head .dim { font-size: 14px; }
+.health-list { list-style: none; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.health-list li { display: flex; align-items: center; gap: 10px; }
+.health-list li span { flex: 1; }
+.health-list li.fail i { color: var(--red); } .health-list li.run i { color: var(--gold); }
+/* الجمهور: صف بشعار واسم وشريط */
+.follows .bar-row { grid-template-columns: minmax(150px, 1.2fr) 1fr 72px; }
+.follows .who { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
+.follows .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.follows .who img { width: 24px; height: 24px; object-fit: contain; flex: none; }
+.table-wrap.flat { border: 0; margin: 0; background: transparent; }

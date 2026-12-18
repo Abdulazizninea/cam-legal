@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-<link rel="stylesheet" href="admin.css?v=4">
+<link rel="stylesheet" href="admin.css?v=5">
 </head>
 <body>
 
@@ -54,6 +54,7 @@
     <!-- نظرة عامة -->
     <section class="page" id="s-overview">
       <header class="page-head"><h1>نظرة عامة</h1><span class="dim" id="ov-date"></span></header>
+      <div class="health" id="ov-health"></div>
       <div class="kpis">
         <div class="kpi hero"><span class="k-label"><i class="ph-fill ph-users-three"></i>الحسابات</span><span class="k-num" id="k-accounts"></span><span class="k-sub" id="k-accounts-sub"></span></div>
         <div class="kpi"><span class="k-label"><i class="ph-fill ph-sun"></i>فتحوا التطبيق اليوم</span><span class="k-num" id="k-today"></span></div>
@@ -86,10 +87,17 @@
           <tbody id="u-rows"></tbody>
         </table>
       </div>
-      <div class="card">
-        <div class="card-head"><h2><i class="ph-fill ph-heart"></i>أكثر الفرق المفضلة</h2></div>
-        <div class="teams" id="u-teams"></div>
+      <div class="cols">
+        <div class="card">
+          <div class="card-head"><h2><i class="ph-fill ph-heart"></i>أكثر الفرق متابعة</h2><span class="dim">من كل الحسابات</span></div>
+          <div class="bars follows" id="u-teams"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2><i class="ph-fill ph-trophy"></i>أكثر البطولات متابعة</h2><span class="dim">من كل الحسابات</span></div>
+          <div class="bars follows" id="u-leagues"></div>
+        </div>
       </div>
+      <p class="note" id="u-nofollow"></p>
     </section>
 
     <!-- التوقعات -->
@@ -150,6 +158,10 @@
     <section class="page" id="s-server" hidden>
       <header class="page-head"><h1>السيرفر</h1><span class="dim" id="sv-live"></span></header>
       <div class="card">
+        <div class="card-head"><h2><i class="ph-fill ph-broadcast"></i>الماتشات المباشرة الحين</h2><span class="dim" id="sv-live-ok"></span></div>
+        <div id="sv-matches"></div>
+      </div>
+      <div class="card">
         <div class="card-head"><h2><i class="ph-fill ph-plugs-connected"></i>استهلاك API-Football اليوم</h2><span class="dim">يتصفّر 3 الفجر</span></div>
         <div id="sv-quota"></div>
       </div>
@@ -169,6 +181,6 @@
 </div>
 
 <div class="tip" id="tip" hidden></div>
-<script src="admin.js?v=4"></script>
+<script src="admin.js?v=5"></script>
 </body>
 </html>

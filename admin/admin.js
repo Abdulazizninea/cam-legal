@@ -21,6 +21,11 @@ const SYNC = {
   fantasy_stats: 'أرقام اللاعبين', horizon: 'الماتشات الجاية', season_catalog: 'بيانات الموسم',
 };
 
+// اشتراك API-Football (مجدَّد لين هالتاريخ). غيّره هنا بعد كل تجديد.
+const API_RENEWS = '2027-01-09';
+const PAUSED = ['HT', 'BT', 'INT', 'P']; // الماتش واقف (استراحة أو ركلات): ما يتحدّث كل دقيقة، فما نعدّه عالق.
+const STALE_MIN = 5; // ماتش مباشر بدون تحديث أكثر من كذا دقيقة = عالق.
+
 let session = null;
 let stats = null;
 let userFilter = 'all';
@@ -154,6 +159,41 @@ function overview(s) {
     <div class="bar-row"><span>${PROVIDER[k] || esc(k)}</span><span class="track"><span class="fill" style="width:${(v / max) * 100}%"></span></span><span class="num">${v}</span></div>`).join('')
     || '<p class="faint">ما فيه حسابات.</p>';
   $('ov-quota').innerHTML = meter(s.server.quota);
+  $('ov-health').innerHTML = health(s);
+}
+
+const mins = (iso) => (Date.now() - new Date(iso)) / 60000;
+const stale = (m) => !PAUSED.includes(m.status) && mins(m.updated) > STALE_MIN;
+
+// حالة التطبيق: سطر واحد أخضر لو كل شي تمام، وإلا كل مشكلة بلونها (أحمر = الحين، أصفر = انتبه).
+function health(s) {
+  const sv = s.server;
+  const issues = [];
+  const live = sv.live_list || [];
+  const okAgo = sv.live_ok ? mins(sv.live_ok) : Infinity;
+  if (live.length && okAgo > 2) issues.push(['fail', 'ph-broadcast', `النتائج المباشرة واقفة: آخر جلب ناجح ${sv.live_ok ? ago(sv.live_ok) : 'ما صار'}`, '#server']);
+  const stuck = live.filter(stale);
+  if (stuck.length) issues.push(['run', 'ph-clock-countdown', `${stuck.length === 1 ? 'ماتش عالق' : `${stuck.length} ماتشات عالقة`} بدون تحديث من أكثر من ${STALE_MIN} دقايق`, '#server']);
+  const failed = (sv.jobs || []).filter((j) => j.status === 'failed');
+  if (failed.length) issues.push(['fail', 'ph-warning-octagon', `${failed.length === 1 ? 'مهمة فشلت' : `${failed.length} مهام فشلت`} آخر مرة: ${failed.map((j) => esc(j.name.replace(/^alshilla-/, ''))).join('، ')}`, '#server']);
+  const q = sv.quota;
+  const pct = q && q.limit ? (q.used / q.limit) * 100 : 0;
+  if (pct > 60) issues.push([pct > 85 ? 'fail' : 'run', 'ph-gauge', `استهلاك API-Football اليوم ${pct.toFixed(0)}%`, '#server']);
+  const days = Math.ceil((new Date(`${API_RENEWS}T00:00:00+03:00`) - Date.now()) / 86400000);
+  if (days <= 30) issues.push([days <= 7 ? 'fail' : 'run', 'ph-calendar-x', days > 0 ? `اشتراك API-Football ينتهي بعد ${days} ${days <= 10 && days > 2 ? 'أيام' : 'يوم'} (${day(API_RENEWS)})` : 'اشتراك API-Football انتهى', 'https://dashboard.api-football.com']);
+  const fatal = (s.errors || []).filter((e) => e.fatal && mins(e.last) < 1440);
+  if (fatal.length) issues.push(['run', 'ph-bug', `${fatal.length === 1 ? 'خطأ قفّل التطبيق' : `${fatal.length} أخطاء قفّلت التطبيق`} آخر 24 ساعة`, '#issues']);
+
+  const facts = [
+    live.length ? `<span class="num">${live.length}</span> ماتش مباشر` : 'ما فيه ماتش مباشر الحين',
+    sv.live_ok ? `آخر جلب مباشر ${ago(sv.live_ok)}` : '',
+    `اشتراك المزود باقي <span class="num">${Math.max(0, days)}</span> يوم`,
+  ].filter(Boolean).join(' · ');
+  const worst = issues.some((i) => i[0] === 'fail') ? 'fail' : issues.length ? 'run' : 'ok';
+  const title = worst === 'ok' ? 'كل شي شغال' : worst === 'fail' ? 'فيه مشكلة تحتاجك' : 'فيه شي انتبه له';
+  return `<div class="health-head ${worst}"><span class="status ${worst}">${title}</span><span class="dim">${facts}</span></div>
+    ${issues.length ? `<ul class="health-list">${issues.map(([cls, icon, text, href]) => `
+      <li class="${cls}"><i class="ph-fill ${icon}"></i><span>${text}</span>${href ? `<a class="link" href="${href}"${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${href.startsWith('http') ? 'افتح ↗' : 'التفاصيل'}</a>` : ''}</li>`).join('')}</ul>` : ''}`;
 }
 
 function meter(q) {
@@ -197,9 +237,21 @@ function users(s) {
     </tr>`;
   }).join('') : '<tr class="empty"><td colspan="6">ما فيه أحد بهالفلتر.</td></tr>';
 
-  $('u-teams').innerHTML = (s.top_teams || []).map((t) => `
-    <div class="team">${t.logo ? `<img src="${LOGOS}${esc(t.logo)}" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span><b class="num">${t.n}</b></div>`).join('')
-    || '<p class="faint">ما أحد اختار فرق للحين.</p>';
+  const total = Math.max(1, s.accounts || 0);
+  $('u-teams').innerHTML = follows(s.top_teams, total, 'ما أحد اختار فرق للحين.');
+  $('u-leagues').innerHTML = follows(s.top_leagues, total, 'ما أحد اختار بطولات للحين.');
+  $('u-nofollow').innerHTML = s.no_follows
+    ? `<span class="num">${s.no_follows}</span> من <span class="num">${s.accounts}</span> حسابات ما اختارت ولا فريق ولا بطولة. النسبة من كل الحسابات (بدون حساب المراجع).`
+    : 'كل الحسابات اختارت فريق أو بطولة وحدة على الأقل. النسبة من كل الحسابات (بدون حساب المراجع).';
+}
+
+// صف لكل فريق/بطولة: الشعار، الاسم، شريط بنسبة الحسابات، والعدد.
+function follows(list, total, empty) {
+  if (!list || !list.length) return `<p class="faint">${empty}</p>`;
+  return list.map((t) => `
+    <div class="bar-row"><span class="who">${t.logo ? `<img src="${LOGOS}${esc(t.logo)}" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span></span>
+      <span class="track"><span class="fill" style="width:${(t.n / total) * 100}%"></span></span>
+      <span class="num">${t.n}<span class="faint"> · ${Math.round((t.n / total) * 100)}%</span></span></div>`).join('');
 }
 
 function predict(p) {
@@ -255,6 +307,18 @@ function issues(s) {
 
 function server(sv) {
   $('sv-quota').innerHTML = meter(sv.quota);
+  const live = sv.live_list || [];
+  $('sv-live-ok').textContent = sv.live_ok ? `آخر جلب ناجح ${ago(sv.live_ok)}` : '';
+  $('sv-matches').innerHTML = live.length ? `<div class="table-wrap flat"><table class="table">
+      <thead><tr><th>الماتش</th><th>البطولة</th><th class="c">النتيجة</th><th class="c">الدقيقة</th><th>آخر تحديث</th></tr></thead>
+      <tbody>${live.map((m) => `<tr>
+        <td><span class="cell-main">${esc(m.home)} × ${esc(m.away)}</span></td>
+        <td><span class="cell-sub">${esc(m.league)}</span></td>
+        <td class="c">${m.hg ?? 0} - ${m.ag ?? 0}</td>
+        <td class="c">${PAUSED.includes(m.status) ? `<span class="tag">${m.status === 'HT' ? 'استراحة' : esc(m.status)}</span>` : `${m.minute ?? 0}'`}</td>
+        <td>${stale(m) ? `<span class="status fail">${ago(m.updated)}</span>` : `<span class="status ok">${ago(m.updated)}</span>`}</td>
+      </tr>`).join('')}</tbody></table></div>`
+    : '<p class="faint">ما فيه ماتش مباشر الحين. أول ما يبدأ ماتش يطلع هنا مع آخر تحديث وصل له.</p>';
   $('sv-live').textContent = `${sv.matches_live} ماتش مباشر الحين · ${sv.matches_today} ماتش اليوم`;
   $('sv-syncs').innerHTML = (sv.syncs || []).map((x) => {
     const late = x.kind === 'live' && Date.now() - new Date(x.run) > 5 * 60000;
