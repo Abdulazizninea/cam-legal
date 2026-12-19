@@ -172,3 +172,24 @@ input:focus { border-color: var(--green); }
 .follows .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .follows .who img { width: 24px; height: 24px; object-fit: contain; flex: none; }
 .table-wrap.flat { border: 0; margin: 0; background: transparent; }
+
+/* صفحة مستخدم */
+.table tr.go { cursor: pointer; }
+.table tr.go:hover td, .table tr.go:focus-visible td { background: var(--panel2); }
+.table tr.go:focus-visible { outline: none; }
+.profile { display: flex; align-items: center; gap: 16px; margin: 8px 0 24px; }
+.profile h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.who-main { display: flex; flex-direction: column; }
+.avatar.big { width: 64px; height: 64px; font-size: 26px; }
+.k-num.small { font-size: 20px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; margin: 0; }
+.facts dt { color: var(--faint); }
+.facts dd { margin: 0; }
+.small { font-size: 12px; }
+.mono { font-family: "Inter", monospace; direction: ltr; unicode-bidi: isolate; word-break: break-all; }
+.tag.gold { color: var(--gold); background: rgba(245,196,81,.12); }
+.fan-card { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.fan-card img { width: 44px; height: 44px; object-fit: contain; }
+.fan-card > div { display: flex; flex-direction: column; }
+.inline-team { display: inline-flex; align-items: center; gap: 8px; }
+.inline-team img { width: 20px; height: 20px; object-fit: contain; }

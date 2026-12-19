@@ -96,9 +96,13 @@ async function load() {
 
 /* ---------- التنقل بين الأقسام ---------- */
 function route() {
-  const s = SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
-  SECTIONS.forEach((x) => { $(`s-${x}`).hidden = x !== s; });
+  const h = location.hash.slice(1);
+  const uid = h.startsWith('user/') ? h.slice(5) : null;
+  const s = uid ? 'users' : SECTIONS.includes(h) ? h : 'overview';
+  SECTIONS.forEach((x) => { $(`s-${x}`).hidden = uid ? true : x !== s; });
+  $('s-user').hidden = !uid;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.s === s));
+  if (uid) return openUser(uid);
   if (stats) requestAnimationFrame(() => charts(stats)); // الرسم يحتاج عرض القسم الظاهر.
 }
 window.addEventListener('hashchange', route);
@@ -225,7 +229,7 @@ function users(s) {
   const rows = list.filter((u) => userFilter === 'all' || u.provider === userFilter || u.platform === userFilter);
   $('u-rows').innerHTML = rows.length ? rows.map((u) => {
     const name = u.name || (u.member_no ? `مشجع #${u.member_no}` : 'بدون اسم');
-    return `<tr>
+    return `<tr class="go" data-id="${esc(u.id)}" tabindex="0">
       <td><div class="user"><span class="avatar">${esc((u.name || '؟').trim().charAt(0))}</span>
         <div><span class="cell-main">${esc(name)}</span><span class="cell-sub">${esc(u.email || '')}</span></div></div></td>
       <td><span class="cell-main">${day(u.joined)}</span><span class="cell-sub">${ago(u.joined)}</span></td>
@@ -236,6 +240,11 @@ function users(s) {
       <td class="c">${u.picks}</td>
     </tr>`;
   }).join('') : '<tr class="empty"><td colspan="6">ما فيه أحد بهالفلتر.</td></tr>';
+  $('u-rows').querySelectorAll('tr.go').forEach((tr) => {
+    const go = () => { location.hash = `user/${tr.dataset.id}`; };
+    tr.addEventListener('click', go);
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  });
 
   const total = Math.max(1, s.accounts || 0);
   $('u-teams').innerHTML = follows(s.top_teams, total, 'ما أحد اختار فرق للحين.');
@@ -389,3 +398,151 @@ window.addEventListener('resize', () => { if (stats) charts(stats); });
 
 if (session) load(); else show('login');
 setInterval(() => { if (session) load(); }, 60000);
+
+/* ---------- صفحة مستخدم ---------- */
+const BADGE = { playmaker: 'صانع اللعب' };
+const NOTIFY_LABEL = { kickoff: 'بداية الماتش', goals: 'الأهداف', red_cards: 'الطرد', full_time: 'النهاية', lineups: 'التشكيلة', subs: 'التبديلات' };
+const FB_KIND = KIND;
+// أسماء خيارات البطاقة نفسها اللي في التطبيق (strings.ts وEDITION_TEXT).
+const CARD_TEXT = {
+  kit: { home: 'الأساسي', away: 'الاحتياطي', third: 'الثالث', cam: 'أسود مطفي' },
+  pattern: { dots: 'لوحة الملعب', stripes: 'خطوط القميص', net: 'الشبكة', plain: 'سادة' },
+  finish: { matte: 'مطفية', gloss: 'لامعة', holo: 'معدنية' },
+  edition: { founder: 'مؤسس', night: 'سهران', streak: 'ما فوّت ولا ماتش', derby: 'الديربي', champion: 'نسخة البطولة' },
+};
+const cardText = (k, v) => (v ? esc(CARD_TEXT[k][v] || v) : '–');
+let userSeq = 0;
+
+async function openUser(id) {
+  const seq = ++userSeq;
+  const box = $('u-detail');
+  box.innerHTML = '<p class="faint">لحظة…</p>';
+  const t = await token();
+  if (!t) return show('login');
+  const res = await fetch(`${SUPA}/rest/v1/rpc/alshilla_admin_user`, {
+    method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_user: id }),
+  });
+  if (seq !== userSeq) return;
+  const u = res.ok ? await res.json() : null;
+  if (!u) { box.innerHTML = '<p class="faint">ما لقينا هالمستخدم.</p>'; return; }
+  box.innerHTML = userPage(u);
+  window.scrollTo(0, 0);
+}
+
+const logo = (path) => (path ? `<img src="${LOGOS}${esc(path)}" alt="" loading="lazy">` : '');
+const chipsOf = (list, empty) => (list.length
+  ? `<div class="teams">${list.map((t) => `<span class="team">${logo(t.logo)}<span>${esc(t.name)}</span></span>`).join('')}</div>`
+  : `<p class="faint">${empty}</p>`);
+
+function userPage(u) {
+  const name = u.name || (u.member_no ? `مشجع #${u.member_no}` : 'بدون اسم');
+  const p = u.predict || {};
+  const picks = p.picks || [];
+  const clubs = u.teams.filter((t) => !t.national);
+  const nations = u.teams.filter((t) => t.national);
+  const dev = u.devices[0];
+  const badges = [
+    u.member_no && u.member_no <= 100 ? '<span class="tag gold">مؤسس</span>' : '',
+    ...(u.badges || []).map((b) => `<span class="tag gold">${esc(BADGE[b] || b)}</span>`),
+  ].join('');
+
+  return `
+  <div class="profile">
+    <span class="avatar big">${esc((u.name || '؟').trim().charAt(0))}</span>
+    <div class="who-main">
+      <h1>${esc(name)} ${badges}</h1>
+      <span class="dim">${esc(u.email || '')}</span>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi hero"><span class="k-label"><i class="ph-fill ph-target"></i>نقاط التوقعات</span><span class="k-num">${n(p.total)}</span>
+      <span class="k-sub"><span class="num">${picks.length}</span> توقع · <span class="num">${n(p.exact)}</span> نتيجة بالضبط</span></div>
+    <div class="kpi"><span class="k-label"><i class="ph-fill ph-identification-badge"></i>رقم العضوية</span><span class="k-num">${u.member_no ? `#${u.member_no}` : '–'}</span></div>
+    <div class="kpi"><span class="k-label"><i class="ph-fill ph-calendar-check"></i>انضم</span><span class="k-num small">${day(u.joined)}</span><span class="k-sub">${ago(u.joined)}${u.onboarded ? '' : ' · ما كمّل التسجيل'}</span></div>
+    <div class="kpi"><span class="k-label"><i class="ph-fill ph-clock"></i>آخر نشاط</span><span class="k-num small">${u.seen ? ago(u.seen) : '–'}</span><span class="k-sub">${u.seen ? day(u.seen) : ''}${u.seen && !u.seen_app ? ' · آخر دخول' : ''}</span></div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <div class="card-head"><h2><i class="ph-fill ph-user"></i>الحساب</h2></div>
+      <dl class="facts">
+        <dt>التسجيل</dt><dd>${PROVIDER[u.provider] || esc(u.provider)}</dd>
+        <dt>الجهاز</dt><dd>${dev ? `${PLATFORM[dev.platform] || esc(dev.platform)} · ${dev.lang === 'en' ? 'إنجليزي' : 'عربي'}` : '<span class="faint">ما نعرف</span>'}</dd>
+        <dt>الإشعارات</dt><dd>${u.devices.length ? `شغالة على <span class="num">${u.devices.length}</span> ${u.devices.length > 1 ? 'أجهزة' : 'جهاز'}` : 'مقفلة'}</dd>
+        <dt>ماتشات بالجرس</dt><dd><span class="num">${u.bells}</span></dd>
+        <dt>كتم إشعارات</dt><dd>${u.muted ? `<span class="num">${u.muted}</span> فريق أو بطولة` : '<span class="faint">ولا شي</span>'}</dd>
+        <dt>تصويت «مين يفوز»</dt><dd><span class="num">${u.votes}</span></dd>
+        <dt>المنتخب</dt><dd>${u.nation ? `<span class="inline-team">${logo(u.nation.logo)}${esc(u.nation.name)}</span>` : '<span class="faint">ما اختار</span>'}</dd>
+        <dt>المعرّف</dt><dd><span class="mono faint small">${esc(u.id)}</span></dd>
+      </dl>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2><i class="ph-fill ph-identification-card"></i>بطاقة المشجع</h2></div>
+      ${u.card ? `
+      <div class="fan-card">
+        ${logo(u.card.logo)}
+        <div><span class="cell-main">${esc(u.card.club || 'بدون نادي')}</span>
+          <span class="cell-sub">${u.card.nick ? `«${esc(u.card.nick)}» · ` : ''}${u.card.number != null ? `رقم <span class="num">${u.card.number}</span>` : ''}</span></div>
+      </div>
+      <dl class="facts">
+        <dt>الطقم</dt><dd>${cardText('kit', u.card.kit)}</dd>
+        <dt>النقشة</dt><dd>${cardText('pattern', u.card.pattern)}</dd>
+        <dt>اللمعة</dt><dd>${cardText('finish', u.card.finish)}</dd>
+        <dt>الإصدار</dt><dd>${cardText('edition', u.card.edition)}</dd>
+        <dt>آخر تعديل</dt><dd>${ago(u.card.at)}</dd>
+      </dl>` : '<p class="faint">ما صمّم بطاقته.</p>'}
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <div class="card-head"><h2><i class="ph-fill ph-heart"></i>فرقه</h2><span class="dim num">${clubs.length + nations.length}</span></div>
+      ${chipsOf([...clubs, ...nations], 'ما اختار فرق.')}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2><i class="ph-fill ph-trophy"></i>بطولاته</h2><span class="dim num">${u.leagues.length}</span></div>
+      ${chipsOf(u.leagues, 'ما اختار بطولات.')}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2><i class="ph-fill ph-users-three"></i>دورياته الخاصة</h2></div>
+    ${p.leagues && p.leagues.length ? `<div class="teams">${p.leagues.map((l) => `<span class="team"><span>${esc(l.name)}</span><span class="faint num">${esc(l.code)}</span><span class="faint">· <span class="num">${l.members}</span> عضو${l.owner ? ' · صاحبه' : ''}</span></span>`).join('')}</div>` : '<p class="faint">مو في أي دوري خاص.</p>'}
+  </div>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>الماتش</th><th class="c">توقعه</th><th class="c">النتيجة</th><th>اختياراته</th><th class="c">النقاط</th></tr></thead>
+      <tbody>${picks.length ? picks.map(pickRow).join('') : '<tr class="empty"><td colspan="5">ما توقّع ولا ماتش.</td></tr>'}</tbody>
+    </table>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <div class="card-head"><h2><i class="ph-fill ph-chat-circle-text"></i>ملاحظاته</h2></div>
+      <ul class="list">${u.feedback.length ? u.feedback.map((f) => `<li><div class="body">${esc(f.body)}</div><div class="meta"><span class="tag">${FB_KIND[f.kind] || esc(f.kind)}</span><span>${ago(f.at)}</span></div></li>`).join('') : '<li class="empty">ما أرسل ملاحظات.</li>'}</ul>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2><i class="ph-fill ph-bug"></i>أخطاء صارت له</h2><span class="dim">آخر 10</span></div>
+      <ul class="list">${u.errors.length ? u.errors.map((e) => `<li><div class="err-msg">${esc(e.message)}</div><div class="meta"><span>${ago(e.at)}</span>${e.version ? `<span>·</span><span class="num">${esc(e.version)}</span>` : ''}${e.fatal ? '<span class="tag bug">قفّل التطبيق</span>' : ''}</div></li>`).join('') : '<li class="empty">ما صار له ولا خطأ.</li>'}</ul>
+    </div>
+  </div>`;
+}
+
+function pickRow(k) {
+  const pts = k.points;
+  const played = !!k.score;
+  const players = (k.players || []).map((x) => {
+    const c = x.count ?? (x.hit ? 1 : 0);
+    const role = x.role === 'assist' ? 'صناعة' : 'هدف';
+    return `<span class="${played ? (c ? 'up' : 'faint') : ''}">${esc(x.name || '؟')} <span class="faint">(${role}${c > 1 ? ` ×${c}` : ''})</span></span>`;
+  }).join('، ');
+  return `<tr>
+    <td><span class="cell-main">${esc(k.home)} – ${esc(k.away)}</span><span class="cell-sub">${day(k.kickoff, false)} · ${time(k.kickoff)}</span></td>
+    <td class="c"><span class="num">${k.pick[0]} - ${k.pick[1]}</span>${k.confident ? ' <span class="tag gold">×2</span>' : ''}</td>
+    <td class="c">${played ? `<span class="num">${k.score[0]} - ${k.score[1]}</span>` : '<span class="faint">ما بدأ</span>'}</td>
+    <td>${players || '<span class="faint">–</span>'}</td>
+    <td class="c">${pts ? `<b class="num ${pts.total ? 'up' : 'faint'}">${pts.total}</b>` : '<span class="faint">–</span>'}</td>
+  </tr>`;
+}

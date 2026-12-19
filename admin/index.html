@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-<link rel="stylesheet" href="admin.css?v=5">
+<link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body>
 
@@ -100,6 +100,12 @@
       <p class="note" id="u-nofollow"></p>
     </section>
 
+    <!-- صفحة مستخدم واحد: #user/<id> -->
+    <section class="page" id="s-user" hidden>
+      <header class="page-head"><a class="ghost" href="#users"><i class="ph-fill ph-arrow-right"></i>المستخدمين</a></header>
+      <div id="u-detail"></div>
+    </section>
+
     <!-- التوقعات -->
     <section class="page" id="s-predict" hidden>
       <header class="page-head"><h1>التوقعات</h1></header>
@@ -181,6 +187,6 @@
 </div>
 
 <div class="tip" id="tip" hidden></div>
-<script src="admin.js?v=5"></script>
+<script src="admin.js?v=6"></script>
 </body>
 </html>
