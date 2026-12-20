@@ -177,7 +177,8 @@ function health(s) {
   const okAgo = sv.live_ok ? mins(sv.live_ok) : Infinity;
   if (live.length && okAgo > 2) issues.push(['fail', 'ph-broadcast', `النتائج المباشرة واقفة: آخر جلب ناجح ${sv.live_ok ? ago(sv.live_ok) : 'ما صار'}`, '#server']);
   const stuck = live.filter(stale);
-  if (stuck.length) issues.push(['run', 'ph-clock-countdown', `${stuck.length === 1 ? 'ماتش عالق' : `${stuck.length} ماتشات عالقة`} بدون تحديث من أكثر من ${STALE_MIN} دقايق`, '#server']);
+  if (stuck.length) issues.push(['run', 'ph-clock-countdown', `${stuck.length === 1 ? 'ماتش عالق' : `${stuck.length} ماتشات عالقة`} بدون تحديث من أكثر من ${STALE_MIN} دقايق`, '#server',
+    stuck.map((m) => `- ${m.id ? `#${m.id} ` : ''}${m.home} × ${m.away} (${m.league}) · ${m.status} ${m.minute ?? 0}' · ${m.hg ?? 0}-${m.ag ?? 0} · آخر تحديث ${new Date(m.updated).toISOString()}`).join('\n')]);
   const failed = (sv.jobs || []).filter((j) => j.status === 'failed');
   if (failed.length) issues.push(['fail', 'ph-warning-octagon', `${failed.length === 1 ? 'مهمة فشلت' : `${failed.length} مهام فشلت`} آخر مرة: ${failed.map((j) => esc(j.name.replace(/^alshilla-/, ''))).join('، ')}`, '#server']);
   const q = sv.quota;
@@ -195,10 +196,37 @@ function health(s) {
   ].filter(Boolean).join(' · ');
   const worst = issues.some((i) => i[0] === 'fail') ? 'fail' : issues.length ? 'run' : 'ok';
   const title = worst === 'ok' ? 'كل شي شغال' : worst === 'fail' ? 'فيه مشكلة تحتاجك' : 'فيه شي انتبه له';
+  // زر «نبّه Claude» جنب كل مشكلة: ينسخ وصفها وتفاصيلها، وتلصقها في محادثة Claude Code.
+  briefs = issues.map(([, , text, , extra]) => [
+    `تنبيه من لوحة إدارة CAM (getcam.app/admin) الساعة ${new Date().toISOString()}:`,
+    text.replace(/<[^>]+>/g, ''),
+    extra || '',
+    `آخر جلب مباشر ناجح: ${sv.live_ok || 'ما صار'} · ماتشات مباشرة: ${live.length}`,
+    'شيّك وش السبب وأصلحه.',
+  ].filter(Boolean).join('\n'));
   return `<div class="health-head ${worst}"><span class="status ${worst}">${title}</span><span class="dim">${facts}</span></div>
-    ${issues.length ? `<ul class="health-list">${issues.map(([cls, icon, text, href]) => `
-      <li class="${cls}"><i class="ph-fill ${icon}"></i><span>${text}</span>${href ? `<a class="link" href="${href}"${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${href.startsWith('http') ? 'افتح ↗' : 'التفاصيل'}</a>` : ''}</li>`).join('')}</ul>` : ''}`;
+    ${issues.length ? `<ul class="health-list">${issues.map(([cls, icon, text, href], i) => `
+      <li class="${cls}"><i class="ph-fill ${icon}"></i><span>${text}</span><button class="chip ask" type="button" data-brief="${i}"><i class="ph-fill ph-sparkle"></i>نبّه Claude</button>${href ? `<a class="link" href="${href}"${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${href.startsWith('http') ? 'افتح ↗' : 'التفاصيل'}</a>` : ''}</li>`).join('')}</ul>` : ''}`;
 }
+
+let briefs = [];
+// ينسخ وصف المشكلة، والزر يقول «انتسخ، الصقه لـ Claude» ثانيتين.
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-brief]');
+  if (!b) return;
+  const text = briefs[Number(b.dataset.brief)];
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    window.prompt('انسخ النص والصقه لـ Claude:', text);
+    return;
+  }
+  const html = b.innerHTML;
+  b.innerHTML = '<i class="ph-fill ph-check"></i>انتسخ، الصقه لـ Claude';
+  b.classList.add('on');
+  setTimeout(() => { b.innerHTML = html; b.classList.remove('on'); }, 2500);
+});
 
 function meter(q) {
   if (!q) return '<p class="faint">ما فيه قراءة لليوم.</p>';
