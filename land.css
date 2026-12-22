@@ -66,7 +66,7 @@ html[dir=ltr] .phone.back { transform: rotate(-4deg); }
 html[lang=en] .sec-head h2 { letter-spacing: -.025em; }
 .sec-head p { margin: 0; color: var(--dim); font-size: 17px; }
 
-/* الماتشات */
+/* المباريات */
 .matches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .m-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; transition: border-color .2s, transform .2s; }
 .m-card:hover { border-color: rgba(255,255,255,.16); transform: translateY(-2px); }

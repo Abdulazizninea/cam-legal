@@ -1,5 +1,5 @@
-/* CAM — الجوالين في صفحة الهبوط: نسخة حية من شاشة المباريات وشاشة الماتش، ببيانات اليوم.
-   الضغط على ماتش في الجوال الأمامي يفتحه في الجوال الخلفي، وبدون ضغط تتبدل المباريات مع الوقت. */
+/* CAM — الجوالين في صفحة الهبوط: نسخة حية من شاشة المباريات وشاشة المباراة، ببيانات اليوم.
+   الضغط على مباراة في الجوال الأمامي يفتحها في الجوال الخلفي، وبدون ضغط تتبدل المباريات مع الوقت. */
 (() => {
 'use strict';
 const W = 390; // الشاشة مصممة بعرض آيفون حقيقي وتتصغّر على قد الإطار
@@ -54,7 +54,7 @@ const grad = (m) => {
   return `background: radial-gradient(120% 90% at 100% 0%, ${a}66, transparent 60%), radial-gradient(120% 90% at 0% 0%, ${b}66, transparent 60%), #151A21;`;
 };
 
-// ───── الأحداث والإحصائيات من بيانات الماتش نفسه ─────
+// ───── الأحداث والإحصائيات من بيانات المباراة نفسها ─────
 const EV = { goal: '⚽', penaltyGoal: '⚽', ownGoal: '⚽', yellow: '<i class="cd y"></i>', red: '<i class="cd r"></i>' };
 function evCard(m) {
   const L = C().t(), esc = C().esc, ar = C().lang() === 'ar';
@@ -102,7 +102,7 @@ function drawList() {
     <nav class="tabs"><span><i class="ph-fill ph-house"></i>${esc(L.sHome)}</span><span class="on"><i class="ph-fill ph-soccer-ball"></i>${esc(L.sMatches)}</span><span><i class="ph-fill ph-user-circle"></i>${esc(L.sAccount)}</span></nav>`;
 }
 
-// ───── شاشة الماتش (الخلفي) ─────
+// ───── شاشة المباراة (الخلفي) ─────
 function drawMatch() {
   const el = document.querySelector('#scr-match .sc'); if (!el) return;
   const m = pick; const L = C().t(), esc = C().esc;

@@ -12,19 +12,19 @@ const KIND = { idea: 'فكرة', bug: 'مشكلة', wrong: 'معلومة غلط'
 const PROVIDER = { apple: 'Apple', google: 'Google', email: 'إيميل' };
 const PLATFORM = { ios: 'آيفون', android: 'أندرويد' };
 const PUSH_KIND = {
-  goal: 'هدف', sub: 'تبديل', yellow: 'إنذار', red: 'طرد', lineups: 'التشكيلة', kickoff: 'بداية الماتش', soon: 'قربت تبدأ',
-  half_time: 'نهاية الشوط الأول', second_half: 'الشوط الثاني', full_time: 'نهاية الماتش', var: 'مراجعة VAR', var_decision: 'قرار VAR',
+  goal: 'هدف', sub: 'تبديل', yellow: 'إنذار', red: 'طرد', lineups: 'التشكيلة', kickoff: 'بداية المباراة', soon: 'قربت تبدأ',
+  half_time: 'نهاية الشوط الأول', second_half: 'الشوط الثاني', full_time: 'نهاية المباراة', var: 'مراجعة VAR', var_decision: 'قرار VAR',
   goal_cancelled: 'هدف ملغي', missed_penalty: 'ضربة جزاء ضايعة',
 };
 const SYNC = {
-  live: 'النتائج المباشرة', details: 'تفاصيل الماتشات', daily: 'الجدول اليومي', standings: 'الترتيب',
-  fantasy_stats: 'أرقام اللاعبين', horizon: 'الماتشات الجاية', season_catalog: 'بيانات الموسم',
+  live: 'النتائج المباشرة', details: 'تفاصيل المباريات', daily: 'الجدول اليومي', standings: 'الترتيب',
+  fantasy_stats: 'أرقام اللاعبين', horizon: 'المباريات الجاية', season_catalog: 'بيانات الموسم',
 };
 
 // اشتراك API-Football (مجدَّد لين هالتاريخ). غيّره هنا بعد كل تجديد.
 const API_RENEWS = '2027-01-09';
-const PAUSED = ['HT', 'BT', 'INT', 'P']; // الماتش واقف (استراحة أو ركلات): ما يتحدّث كل دقيقة، فما نعدّه عالق.
-const STALE_MIN = 5; // ماتش مباشر بدون تحديث أكثر من كذا دقيقة = عالق.
+const PAUSED = ['HT', 'BT', 'INT', 'P']; // المباراة واقفة (استراحة أو ركلات): ما تتحدّث كل دقيقة، فما نعدّها عالقة.
+const STALE_MIN = 5; // مباراة مباشرة بدون تحديث أكثر من كذا دقيقة = عالقة.
 
 let session = null;
 let stats = null;
@@ -177,7 +177,7 @@ function health(s) {
   const okAgo = sv.live_ok ? mins(sv.live_ok) : Infinity;
   if (live.length && okAgo > 2) issues.push(['fail', 'ph-broadcast', `النتائج المباشرة واقفة: آخر جلب ناجح ${sv.live_ok ? ago(sv.live_ok) : 'ما صار'}`, '#server']);
   const stuck = live.filter(stale);
-  if (stuck.length) issues.push(['run', 'ph-clock-countdown', `${stuck.length === 1 ? 'ماتش عالق' : `${stuck.length} ماتشات عالقة`} بدون تحديث من أكثر من ${STALE_MIN} دقايق`, '#server',
+  if (stuck.length) issues.push(['run', 'ph-clock-countdown', `${stuck.length === 1 ? 'مباراة عالقة' : `${stuck.length} مباريات عالقة`} بدون تحديث من أكثر من ${STALE_MIN} دقايق`, '#server',
     stuck.map((m) => `- ${m.id ? `#${m.id} ` : ''}${m.home} × ${m.away} (${m.league}) · ${m.status} ${m.minute ?? 0}' · ${m.hg ?? 0}-${m.ag ?? 0} · آخر تحديث ${new Date(m.updated).toISOString()}`).join('\n')]);
   const failed = (sv.jobs || []).filter((j) => j.status === 'failed');
   if (failed.length) issues.push(['fail', 'ph-warning-octagon', `${failed.length === 1 ? 'مهمة فشلت' : `${failed.length} مهام فشلت`} آخر مرة: ${failed.map((j) => esc(j.name.replace(/^alshilla-/, ''))).join('، ')}`, '#server']);
@@ -190,7 +190,7 @@ function health(s) {
   if (fatal.length) issues.push(['run', 'ph-bug', `${fatal.length === 1 ? 'خطأ قفّل التطبيق' : `${fatal.length} أخطاء قفّلت التطبيق`} آخر 24 ساعة`, '#issues']);
 
   const facts = [
-    live.length ? `<span class="num">${live.length}</span> ماتش مباشر` : 'ما فيه ماتش مباشر الحين',
+    live.length ? `<span class="num">${live.length}</span> مباراة مباشرة` : 'ما فيه مباراة مباشرة الحين',
     sv.live_ok ? `آخر جلب مباشر ${ago(sv.live_ok)}` : '',
     `اشتراك المزود باقي <span class="num">${Math.max(0, days)}</span> يوم`,
   ].filter(Boolean).join(' · ');
@@ -201,7 +201,7 @@ function health(s) {
     `تنبيه من لوحة إدارة CAM (getcam.app/admin) الساعة ${new Date().toISOString()}:`,
     text.replace(/<[^>]+>/g, ''),
     extra || '',
-    `آخر جلب مباشر ناجح: ${sv.live_ok || 'ما صار'} · ماتشات مباشرة: ${live.length}`,
+    `آخر جلب مباشر ناجح: ${sv.live_ok || 'ما صار'} · مباريات مباشرة: ${live.length}`,
     'شيّك وش السبب وأصلحه.',
   ].filter(Boolean).join('\n'));
   return `<div class="health-head ${worst}"><span class="status ${worst}">${title}</span><span class="dim">${facts}</span></div>
@@ -347,7 +347,7 @@ function server(sv) {
   const live = sv.live_list || [];
   $('sv-live-ok').textContent = sv.live_ok ? `آخر جلب ناجح ${ago(sv.live_ok)}` : '';
   $('sv-matches').innerHTML = live.length ? `<div class="table-wrap flat"><table class="table">
-      <thead><tr><th>الماتش</th><th>البطولة</th><th class="c">النتيجة</th><th class="c">الدقيقة</th><th>آخر تحديث</th></tr></thead>
+      <thead><tr><th>المباراة</th><th>البطولة</th><th class="c">النتيجة</th><th class="c">الدقيقة</th><th>آخر تحديث</th></tr></thead>
       <tbody>${live.map((m) => `<tr>
         <td><span class="cell-main">${esc(m.home)} × ${esc(m.away)}</span></td>
         <td><span class="cell-sub">${esc(m.league)}</span></td>
@@ -355,8 +355,8 @@ function server(sv) {
         <td class="c">${PAUSED.includes(m.status) ? `<span class="tag">${m.status === 'HT' ? 'استراحة' : esc(m.status)}</span>` : `${m.minute ?? 0}'`}</td>
         <td>${stale(m) ? `<span class="status fail">${ago(m.updated)}</span>` : `<span class="status ok">${ago(m.updated)}</span>`}</td>
       </tr>`).join('')}</tbody></table></div>`
-    : '<p class="faint">ما فيه ماتش مباشر الحين. أول ما يبدأ ماتش يطلع هنا مع آخر تحديث وصل له.</p>';
-  $('sv-live').textContent = `${sv.matches_live} ماتش مباشر الحين · ${sv.matches_today} ماتش اليوم`;
+    : '<p class="faint">ما فيه مباراة مباشرة الحين. أول ما تبدأ مباراة تطلع هنا مع آخر تحديث وصل لها.</p>';
+  $('sv-live').textContent = `${sv.matches_live} مباراة مباشرة الحين · ${sv.matches_today} مباراة اليوم`;
   $('sv-syncs').innerHTML = (sv.syncs || []).map((x) => {
     const late = x.kind === 'live' && Date.now() - new Date(x.run) > 5 * 60000;
     const cls = x.error ? 'fail' : late ? 'run' : 'ok';
@@ -429,14 +429,14 @@ setInterval(() => { if (session) load(); }, 60000);
 
 /* ---------- صفحة مستخدم ---------- */
 const BADGE = { playmaker: 'صانع اللعب' };
-const NOTIFY_LABEL = { kickoff: 'بداية الماتش', goals: 'الأهداف', red_cards: 'الطرد', full_time: 'النهاية', lineups: 'التشكيلة', subs: 'التبديلات' };
+const NOTIFY_LABEL = { kickoff: 'بداية المباراة', goals: 'الأهداف', red_cards: 'الطرد', full_time: 'النهاية', lineups: 'التشكيلة', subs: 'التبديلات' };
 const FB_KIND = KIND;
 // أسماء خيارات البطاقة نفسها اللي في التطبيق (strings.ts وEDITION_TEXT).
 const CARD_TEXT = {
   kit: { home: 'الأساسي', away: 'الاحتياطي', third: 'الثالث', cam: 'أسود مطفي' },
   pattern: { dots: 'لوحة الملعب', stripes: 'خطوط القميص', net: 'الشبكة', plain: 'سادة' },
   finish: { matte: 'مطفية', gloss: 'لامعة', holo: 'معدنية' },
-  edition: { founder: 'مؤسس', night: 'سهران', streak: 'ما فوّت ولا ماتش', derby: 'الديربي', champion: 'نسخة البطولة' },
+  edition: { founder: 'مؤسس', night: 'سهران', streak: 'ما فوّت ولا مباراة', derby: 'الديربي', champion: 'نسخة البطولة' },
 };
 const cardText = (k, v) => (v ? esc(CARD_TEXT[k][v] || v) : '–');
 let userSeq = 0;
@@ -498,7 +498,7 @@ function userPage(u) {
         <dt>التسجيل</dt><dd>${PROVIDER[u.provider] || esc(u.provider)}</dd>
         <dt>الجهاز</dt><dd>${dev ? `${PLATFORM[dev.platform] || esc(dev.platform)} · ${dev.lang === 'en' ? 'إنجليزي' : 'عربي'}` : '<span class="faint">ما نعرف</span>'}</dd>
         <dt>الإشعارات</dt><dd>${u.devices.length ? `شغالة على <span class="num">${u.devices.length}</span> ${u.devices.length > 1 ? 'أجهزة' : 'جهاز'}` : 'مقفلة'}</dd>
-        <dt>ماتشات بالجرس</dt><dd><span class="num">${u.bells}</span></dd>
+        <dt>مباريات بالجرس</dt><dd><span class="num">${u.bells}</span></dd>
         <dt>كتم إشعارات</dt><dd>${u.muted ? `<span class="num">${u.muted}</span> فريق أو بطولة` : '<span class="faint">ولا شي</span>'}</dd>
         <dt>تصويت «مين يفوز»</dt><dd><span class="num">${u.votes}</span></dd>
         <dt>المنتخب</dt><dd>${u.nation ? `<span class="inline-team">${logo(u.nation.logo)}${esc(u.nation.name)}</span>` : '<span class="faint">ما اختار</span>'}</dd>
@@ -541,8 +541,8 @@ function userPage(u) {
 
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>الماتش</th><th class="c">توقعه</th><th class="c">النتيجة</th><th>اختياراته</th><th class="c">النقاط</th></tr></thead>
-      <tbody>${picks.length ? picks.map(pickRow).join('') : '<tr class="empty"><td colspan="5">ما توقّع ولا ماتش.</td></tr>'}</tbody>
+      <thead><tr><th>المباراة</th><th class="c">توقعه</th><th class="c">النتيجة</th><th>اختياراته</th><th class="c">النقاط</th></tr></thead>
+      <tbody>${picks.length ? picks.map(pickRow).join('') : '<tr class="empty"><td colspan="5">ما توقّع ولا مباراة.</td></tr>'}</tbody>
     </table>
   </div>
 
