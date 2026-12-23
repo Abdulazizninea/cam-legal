@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-<link rel="stylesheet" href="admin.css?v=8">
+<link rel="stylesheet" href="admin.css?v=9">
 </head>
 <body>
 
@@ -126,7 +126,59 @@
 
     <!-- الإشعارات -->
     <section class="page" id="s-notify" hidden>
-      <header class="page-head"><h1>الإشعارات</h1></header>
+      <header class="page-head"><h1>الإشعارات</h1>
+        <div class="chips" id="nt-tabs" role="tablist">
+          <button class="chip on" type="button" role="tab" data-t="send">إرسال</button>
+          <button class="chip" type="button" role="tab" data-t="log">السجل<span class="num" id="nt-count"></span></button>
+          <button class="chip" type="button" role="tab" data-t="auto">إشعارات المباريات</button>
+        </div>
+      </header>
+
+      <!-- إرسال: نموذج واحد من 3 خطوات، وعلى الجنب شكله على الجوال وملخصه وزر الإرسال -->
+      <form class="send" id="nt-send" novalidate>
+        <div class="steps">
+          <div class="card">
+            <h2><b class="step-n">1</b>وش تبي تقول؟</h2>
+            <div class="chips lang" id="nt-lang"><button class="chip on" type="button" data-l="ar">عربي</button><button class="chip" type="button" data-l="en">إنجليزي (اختياري)</button></div>
+            <label class="f-label" for="nt-title"><span>العنوان</span><span class="num" id="nt-title-n">0/50</span></label>
+            <input id="nt-title" maxlength="50" autocomplete="off">
+            <label class="f-label" for="nt-body"><span>النص</span><span class="num" id="nt-body-n">0/150</span></label>
+            <textarea id="nt-body" rows="3" maxlength="150"></textarea>
+            <label class="f-label" for="nt-open"><span>لما يضغطه يفتح</span></label>
+            <select id="nt-open"></select>
+          </div>
+          <div class="card">
+            <h2><b class="step-n">2</b>لمين؟</h2>
+            <div class="picks" id="nt-who"></div>
+            <div id="nt-more" hidden></div>
+          </div>
+          <div class="card">
+            <h2><b class="step-n">3</b>كيف ومتى؟</h2>
+            <div class="picks two" id="nt-how"></div>
+            <div class="picks two" id="nt-when"></div>
+            <input id="nt-at" type="datetime-local" dir="ltr" aria-label="وقت الإرسال بتوقيت الرياض" hidden>
+          </div>
+        </div>
+        <aside class="card side-sum">
+          <div class="phone" id="nt-phone"></div>
+          <dl class="facts" id="nt-sum"></dl>
+          <button class="primary wide" type="submit" id="nt-go" disabled></button>
+          <button class="soft wide" type="button" id="nt-test" disabled>جرّبه على جوالي</button>
+          <button class="ghost" type="button" id="nt-me-change" hidden>غيّر حساب التجربة</button>
+          <div id="nt-me" hidden></div>
+          <p class="up-msg" id="nt-msg" role="status"></p>
+        </aside>
+      </form>
+
+      <!-- السجل: المجدول فوق، وبعده اللي انرسل -->
+      <div id="nt-log" hidden>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>الرسالة</th><th>لمين</th><th>متى</th><th>وصل</th><th>ضغطوه</th><th>قروا الرسالة</th><th></th></tr></thead>
+          <tbody id="nt-rows"></tbody></table></div>
+      </div>
+
+      <!-- إشعارات المباريات التلقائية (نفس القسم القديم) -->
+      <div id="nt-auto" hidden>
       <div class="kpis">
         <div class="kpi hero"><span class="k-label"><i class="ph-fill ph-paper-plane-tilt"></i>وصلت اليوم</span><span class="k-num" id="n-today"></span><span class="k-sub" id="n-failed"></span></div>
         <div class="kpi"><span class="k-label"><i class="ph-fill ph-device-mobile"></i>أجهزة مفعّلة</span><span class="k-num" id="n-devices"></span></div>
@@ -144,6 +196,7 @@
         </table>
       </div>
       <p class="note">«أحداث» كل حدث صار بمباراة، و«وصلت» عدد الإشعارات اللي وصلت فعلاً لأجهزة مشتركة فيه. آخر 7 أيام.</p>
+    </div>
     </section>
 
     <!-- الملاحظات والأخطاء -->
@@ -213,6 +266,6 @@
 </div>
 
 <div class="tip" id="tip" hidden></div>
-<script src="admin.js?v=9"></script>
+<script src="admin.js?v=10"></script>
 </body>
 </html>

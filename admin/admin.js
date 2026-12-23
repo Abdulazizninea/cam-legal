@@ -104,6 +104,7 @@ function route() {
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.s === s));
   if (uid) return openUser(uid);
   if (s === 'update') loadUpdate();
+  if (s === 'notify') ntLoad();
   if (stats) requestAnimationFrame(() => charts(stats)); // الرسم يحتاج عرض القسم الظاهر.
 }
 window.addEventListener('hashchange', route);
@@ -385,7 +386,7 @@ function server(sv) {
 /* ---------- الرسوم ---------- */
 function charts(s) {
   if (!$('s-overview').hidden) bars('c-signups', s.signups, ['حساب', 'حسابات']);
-  if (!$('s-notify').hidden) bars('c-notify', s.notify.days, ['إشعار', 'إشعار']);
+  if (!$('s-notify').hidden && !$('nt-auto').hidden) bars('c-notify', s.notify.days, ['إشعار', 'إشعار']);
 }
 function bars(id, days, unit) {
   const box = $(id);
@@ -644,3 +645,167 @@ async function saveUpdate(min, latest) {
 $('up-form').addEventListener('submit', (e) => { e.preventDefault(); saveUpdate($('up-min').value.trim(), $('up-latest').value.trim()); });
 $('up-all').addEventListener('click', () => { if (up && up.store) saveUpdate(up.store, up.store); });
 $('up-off').addEventListener('click', () => saveUpdate('', ''));
+
+/* ---------- الإشعارات: الإرسال والسجل ---------- */
+const NT = {
+  who: [
+    ['all', 'ph-users-three', 'كل المستخدمين'], ['active', 'ph-lightning', 'فتحوه آخر 3 أيام'],
+    ['away', 'ph-moon', 'غايبين 3 أيام أو أكثر'], ['nopick', 'ph-target', 'ما توقعوا أبد'],
+    ['team', 'ph-shield', 'مشجعين فريق'], ['one', 'ph-user', 'شخص واحد'],
+  ],
+  how: [['push', 'ph-bell-ringing', 'إشعار', 'يطلع على شاشة الجوال'], ['inapp', 'ph-chat-centered-text', 'رسالة داخل التطبيق', 'أول ما يفتحه، مرة وحدة']],
+  when: [['now', 'ph-paper-plane-tilt', 'الحين'], ['later', 'ph-clock', 'أجدوله لوقت']],
+  open: [['', 'التطبيق بس'], ['/', 'الرئيسية'], ['/matches', 'المباريات'], ['/predictions', 'التوقعات'], ['store', 'صفحة CAM في App Store']],
+};
+const nt = { lang: 'ar', text: { ar: { t: '', b: '' }, en: { t: '', b: '' } }, who: 'all', how: ['push'], when: 'now', open: '', team: null, user: null };
+let ntData = null;
+let ntKey = crypto.randomUUID(); // لكل رسالة مفتاح: لو انضغط الزر مرتين ما تنرسل مرتين.
+const NT_ERR = {
+  bad_text: 'العنوان والنص لازم يكونون مكتوبين، والإنجليزي كامل أو فاضي.', bad_time: 'الوقت لازم يكون جاي، وخلال 60 يوم.',
+  nobody: 'ما فيه أحد يوصله بهالاختيار.', already_sent: 'انرسلت خلاص، ما ينفع تنلغي.',
+};
+const ntTeam = () => ntData.teams.find((t) => String(t.id) === nt.team);
+const ntUsers = () => ((stats && stats.users) || []).map((u) => ({ id: u.id, push: u.push, name: u.name || (u.member_no ? `مشجع #${u.member_no}` : u.email) }));
+const ntUser = (id) => ntUsers().find((u) => u.id === id);
+const ntUserSelect = (id, on, label) => `<select id="${id}" aria-label="${label}"><option value="">${label}</option>${ntUsers().map((u) => `<option value="${esc(u.id)}" ${u.id === on ? 'selected' : ''}>${esc(u.name)}${u.push ? '' : ' (بدون إشعارات)'}</option>`).join('')}</select>`;
+
+const people = (c) => (c === 1 ? 'شخص واحد' : c === 2 ? 'شخصين' : `<span class="num">${n(c)}</span> ${c >= 3 && c <= 10 ? 'أشخاص' : 'شخص'}`);
+/** كم واحد يوصله: الإشعار للي مفعّلينه، والرسالة داخل التطبيق لكل الحسابات. */
+function ntCount(k = nt.who) {
+  const src = nt.how.includes('inapp') ? ntData.accounts : ntData.push;
+  if (k === 'one') { const u = ntUser(nt.user); return u && (u.push || nt.how.includes('inapp')) ? 1 : 0; }
+  if (k === 'team') return (ntTeam() || {})[nt.how.includes('inapp') ? 'accounts' : 'push'] || 0;
+  return src[k] || 0;
+}
+const ntPick = ([k, icon, label, sub], on, extra = '', off = false) => `<button class="pick ${on ? 'on' : ''}" type="button" data-k="${k}" aria-pressed="${on}" ${off ? 'disabled' : ''}><i class="ph-fill ${icon}"></i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>${extra}</button>`;
+
+function ntRender() {
+  if (!ntData) return;
+  const cur = nt.text[nt.lang];
+  $('nt-lang').querySelectorAll('.chip').forEach((b) => b.classList.toggle('on', b.dataset.l === nt.lang));
+  $('nt-title').value = cur.t; $('nt-body').value = cur.b;
+  $('nt-title').dir = $('nt-body').dir = nt.lang === 'en' ? 'ltr' : 'rtl';
+  $('nt-who').innerHTML = NT.who.map((w) => ntPick(w, w[0] === nt.who, ['team', 'one'].includes(w[0]) ? '' : `<span class="num faint" style="flex:none">${n(ntCount(w[0]))}</span>`, !['team', 'one'].includes(w[0]) && !ntCount(w[0]))).join('');
+  $('nt-more').hidden = !['team', 'one'].includes(nt.who);
+  $('nt-more').innerHTML = nt.who === 'team'
+    ? `<select id="nt-team" aria-label="الفريق"><option value="">اختر الفريق</option>${ntData.teams.map((t) => `<option value="${t.id}" ${String(t.id) === nt.team ? 'selected' : ''}>${esc(t.name)} (${t[nt.how.includes('inapp') ? 'accounts' : 'push']})</option>`).join('')}</select>`
+    : ntUserSelect('nt-user', nt.user, 'اختر الشخص');
+  $('nt-how').innerHTML = NT.how.map((h) => ntPick(h, nt.how.includes(h[0]))).join('');
+  $('nt-when').innerHTML = NT.when.map((w) => ntPick(w, w[0] === nt.when)).join('');
+  $('nt-at').hidden = nt.when !== 'later';
+  ntSummary();
+}
+function ntSummary() {
+  if (!ntData) return;
+  const { ar, en } = nt.text;
+  const cur = nt.text[nt.lang];
+  $('nt-title-n').textContent = `${cur.t.length}/50`; $('nt-body-n').textContent = `${cur.b.length}/150`;
+  const t = cur.t ? esc(cur.t) : '<span class="empty">العنوان</span>';
+  const b = cur.b ? esc(cur.b) : '<span class="empty">النص يطلع هنا</span>';
+  const dir = nt.lang === 'en' ? 'ltr' : 'rtl';
+  $('nt-phone').innerHTML = `<span class="clock">${time(new Date())}</span>`
+    + (nt.how.includes('push') ? `<div class="bubble" dir="${dir}"><img src="../app-icon.png" alt=""><div class="b-text"><b><span>${t}</span><small>${nt.lang === 'en' ? 'now' : 'الآن'}</small></b>${b}</div></div>` : '')
+    + (nt.how.includes('inapp') ? `<div class="popup" dir="${dir}"><b>${t}</b>${b}<span class="ok">${nt.open ? (nt.lang === 'en' ? 'Open' : 'افتح') : (nt.lang === 'en' ? 'OK' : 'تمام')}</span></div>` : '');
+  const c = ntCount();
+  const who = nt.who === 'team' ? (ntTeam() ? `مشجعين ${esc(ntTeam().name)}` : 'اختر الفريق') : nt.who === 'one' ? (ntUser(nt.user) ? esc(ntUser(nt.user).name) : 'اختر الشخص') : NT.who.find((w) => w[0] === nt.who)[2];
+  const at = $('nt-at').value;
+  $('nt-sum').innerHTML = `<dt>لمين</dt><dd>${who}</dd><dt>متى</dt><dd>${nt.when === 'now' ? 'الحين' : at ? ntAt(ntIso()) : 'اختر الوقت'}</dd><dt>يفتح</dt><dd>${NT.open.find((o) => o[0] === nt.open)[1]}</dd><dt>اللغة</dt><dd>${en.t && en.b ? 'كل واحد بلغته' : 'عربي للكل'}</dd>`;
+  const full = ar.t.trim() && ar.b.trim() && nt.how.length && !en.t.trim() === !en.b.trim();
+  const ready = full && c && (nt.when === 'now' || at);
+  $('nt-go').disabled = !ready;
+  $('nt-go').innerHTML = !c ? 'أرسل' : nt.when === 'now' ? `أرسل لـ ${people(c)}` : `جدوله لـ ${people(c)}`;
+  $('nt-test').disabled = !full;
+  $('nt-me-change').hidden = !ntData.me || !full;
+}
+const ntWho = (r) => (r.audience === 'team' ? `مشجعين ${esc(r.team || '')}` : r.audience === 'one' ? esc(r.person || 'حساب محذوف') : (NT.who.find((w) => w[0] === r.audience) || [])[2]);
+function ntLog() {
+  const rows = ntData.log;
+  $('nt-count').textContent = rows.length || '';
+  $('nt-rows').innerHTML = rows.map((r) => `<tr>
+    <td><span class="cell-main">${esc(r.title)}</span><span class="cell-sub">${esc(r.body)}</span></td>
+    <td><span class="cell-main">${ntWho(r)}</span><span class="cell-sub">${[r.push && 'إشعار', r.inapp && 'رسالة داخل التطبيق'].filter(Boolean).join(' + ')}</span></td>
+    <td>${r.sent ? `<span class="cell-main">${ago(r.at)}</span><span class="cell-sub">${day(r.at)}</span>` : `<span class="tag gold">مجدول</span><span class="cell-sub">${ntAt(r.at)}</span>`}</td>
+    <td class="num">${r.sent && r.push ? `<b>${n(r.delivered)}</b>` : '–'}</td>
+    <td class="num">${r.sent && r.push ? n(r.opened) : '–'}</td>
+    <td class="num">${r.sent && r.inapp ? n(r.seen) : '–'}</td>
+    <td><button class="ghost" type="button" data-id="${r.id}" data-do="${r.sent ? 'again' : 'cancel'}">${r.sent ? 'كرّره' : 'الغه'}</button></td></tr>`).join('') || '<tr class="empty"><td colspan="7">ما أرسلت شي للحين.</td></tr>';
+}
+/** الوقت دايم بتوقيت الرياض، مهما كان توقيت الكمبيوتر. */
+const ntAt = (v) => new Date(v).toLocaleString('ar-SA-u-nu-latn-ca-gregory', { timeZone: 'Asia/Riyadh', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+const ntIso = () => (nt.when === 'later' && $('nt-at').value ? `${$('nt-at').value}:00+03:00` : null);
+const ntSay = (text, ok) => { $('nt-msg').className = `up-msg ${ok ? 'up' : 'bad'}`; $('nt-msg').textContent = text; };
+
+async function ntLoad(form) {
+  try {
+    const d = await upCall('alshilla_admin_broadcasts');
+    if (!d) return;
+    const first = !ntData;
+    ntData = d; ntLog();
+    if (first || form) ntRender();
+  } catch { if (!ntData) ntSay('ما قدرنا نجيب البيانات. حدّث الصفحة.'); }
+}
+async function ntSubmit(test, me) {
+  const { ar, en } = nt.text;
+  if (!test) {
+    const who = $('nt-go').textContent.replace(/^(أرسل|جدوله) /, '');
+    if (!window.confirm(`«${ar.t.trim()}»\n${ar.b.trim()}\n\n${nt.when === 'now' ? `بينرسل الحين ${who}` : `بينرسل ${ntAt(ntIso())} ${who}`}. تكمّل؟`)) return;
+  }
+  const buttons = [$('nt-go'), $('nt-test')];
+  buttons.forEach((b) => { b.disabled = true; });
+  ntSay('', true);
+  try {
+    const d = await upCall('alshilla_admin_send_broadcast', { p: {
+      key: test ? crypto.randomUUID() : ntKey, title: ar.t, body: ar.b, title_en: en.t, body_en: en.b, url: nt.open,
+      push: nt.how.includes('push'), inapp: nt.how.includes('inapp'),
+      ...(test ? { audience: 'test', user: me || null } : { audience: nt.who, team: nt.who === 'team' ? nt.team : null, user: nt.who === 'one' ? nt.user : null, at: ntIso() }),
+    } });
+    if (d) {
+      ntData = d; ntLog();
+      if (test) { $('nt-me').hidden = true; ntSay(nt.how.includes('push') ? 'انرسل لجوالك. يوصل خلال لحظات.' : 'افتح التطبيق وتطلع لك الرسالة.', true); }
+      else {
+        const later = nt.when === 'later';
+        ntKey = crypto.randomUUID();
+        nt.text = { ar: { t: '', b: '' }, en: { t: '', b: '' } }; nt.lang = 'ar';
+        ntRender(); ntTab('log');
+        if (!later) setTimeout(ntLoad, 65000); // «وصل» ينحسب بعد دقيقة.
+      }
+    }
+  } catch (e) { ntSay(NT_ERR[e.message] || 'ما انرسل. جرّب مرة ثانية.'); }
+  ntSummary();
+}
+function ntTab(name) {
+  $('nt-tabs').querySelectorAll('.chip').forEach((x) => { x.classList.toggle('on', x.dataset.t === name); x.setAttribute('aria-selected', x.dataset.t === name); });
+  for (const t of ['send', 'log', 'auto']) $(`nt-${t}`).hidden = t !== name;
+  if (name === 'auto' && stats) requestAnimationFrame(() => charts(stats));
+}
+$('nt-tabs').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) ntTab(b.dataset.t); });
+$('nt-lang').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) { nt.lang = b.dataset.l; ntRender(); } });
+$('nt-send').addEventListener('input', () => { $('nt-msg').textContent = ''; });
+$('nt-title').addEventListener('input', (e) => { nt.text[nt.lang].t = e.target.value; ntSummary(); });
+$('nt-body').addEventListener('input', (e) => { nt.text[nt.lang].b = e.target.value; ntSummary(); });
+$('nt-open').innerHTML = NT.open.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+$('nt-open').addEventListener('change', (e) => { nt.open = e.target.value; ntSummary(); });
+$('nt-at').addEventListener('input', ntSummary);
+$('nt-who').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) { nt.who = b.dataset.k; ntRender(); } });
+$('nt-when').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) { nt.when = b.dataset.k; ntRender(); } });
+$('nt-how').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (!b) return; const k = b.dataset.k; nt.how = nt.how.includes(k) ? nt.how.filter((x) => x !== k) : [...nt.how, k]; ntRender(); });
+$('nt-more').addEventListener('change', (e) => { if (e.target.id === 'nt-team') nt.team = e.target.value; else nt.user = e.target.value; ntSummary(); });
+$('nt-send').addEventListener('submit', (e) => { e.preventDefault(); ntSubmit(false); });
+// أول مرة: تختار حساب جوالك، وبعدها يتذكره السيرفر.
+const ntAskMe = () => { $('nt-me').innerHTML = ntUserSelect('nt-me-user', '', 'أي حساب على جوالك؟'); $('nt-me').hidden = false; };
+$('nt-test').addEventListener('click', () => (ntData.me ? ntSubmit(true) : ntAskMe()));
+$('nt-me-change').addEventListener('click', ntAskMe);
+$('nt-me').addEventListener('change', (e) => { if (e.target.value) ntSubmit(true, e.target.value); });
+$('nt-rows').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const r = ntData.log.find((x) => String(x.id) === b.dataset.id);
+  if (b.dataset.do === 'cancel') {
+    if (!window.confirm(`تلغي «${r.title}»؟`)) return;
+    b.disabled = true;
+    try { const d = await upCall('alshilla_admin_cancel_broadcast', { p_id: r.id }); if (d) { ntData = d; ntLog(); } } catch (err) { window.alert(NT_ERR[err.message] || 'ما انلغى. جرّب مرة ثانية.'); ntLoad(); }
+    return;
+  }
+  // «كرّره» يعبّي النموذج بس، وأنت ترسله.
+  Object.assign(nt, { lang: 'ar', text: { ar: { t: r.title, b: r.body }, en: { t: r.title_en || '', b: r.body_en || '' } }, who: r.audience, how: [r.push && 'push', r.inapp && 'inapp'].filter(Boolean), when: 'now', open: r.url, team: r.team_id ? String(r.team_id) : null, user: r.user_id });
+  $('nt-open').value = r.url; ntRender(); ntTab('send');
+});
