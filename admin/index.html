@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-<link rel="stylesheet" href="admin.css?v=7">
+<link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body>
 
@@ -42,6 +42,7 @@
       <a href="#notify" data-s="notify"><i class="ph-fill ph-bell-ringing"></i><span>الإشعارات</span></a>
       <a href="#issues" data-s="issues"><i class="ph-fill ph-chat-circle-text"></i><span>الملاحظات والأخطاء</span><b class="n hot" id="n-issues" hidden></b></a>
       <a href="#server" data-s="server"><i class="ph-fill ph-hard-drives"></i><span>السيرفر</span><b class="dot" id="n-server" hidden></b></a>
+      <a href="#update" data-s="update"><i class="ph-fill ph-arrow-circle-up"></i><span>التحديث</span></a>
     </nav>
     <div class="side-foot">
       <span class="stamp" id="stamp"></span>
@@ -183,10 +184,35 @@
       </div>
       <p class="note" id="sv-note"></p>
     </section>
+
+    <!-- التحديث: أقل نسخة مسموحة (إجباري) وأحدث نسخة (تذكير) -->
+    <section class="page" id="s-update" hidden>
+      <header class="page-head"><div><h1>التحديث</h1><span class="dim">تجبر الناس يحدّثون التطبيق، أو تذكّرهم بلطف إن فيه نسخة جديدة. يشتغل للي عندهم نسخة <span class="num">1.0.2</span> وأحدث.</span></div></header>
+      <div class="cols">
+        <div class="card">
+          <div class="card-head"><h2>الوضع الحين</h2></div>
+          <div class="rows" id="up-now"><p class="faint">لحظة…</p></div>
+        </div>
+        <form class="card up-form" id="up-form" novalidate>
+          <div class="card-head"><h2>غيّر</h2></div>
+          <label for="up-min">أقل نسخة مسموحة (إجباري)</label>
+          <input id="up-min" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="مطفي">
+          <label for="up-latest">أحدث نسخة (تذكير، اختياري)</label>
+          <input id="up-latest" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="مطفي">
+          <div class="up-buttons">
+            <button class="primary" type="submit">احفظ</button>
+            <button class="soft danger" type="button" id="up-all" hidden></button>
+            <button class="soft danger" type="button" id="up-off">طفّه</button>
+          </div>
+          <p class="up-msg" id="up-msg" role="status"></p>
+          <p class="note">ما ينفع تحط رقم أعلى من اللي على المتجر، عشان ما أحد يعلق. التغيير يوصل للناس أول ما يفتحون التطبيق أو يرجعون له.</p>
+        </form>
+      </div>
+    </section>
   </main>
 </div>
 
 <div class="tip" id="tip" hidden></div>
-<script src="admin.js?v=8"></script>
+<script src="admin.js?v=9"></script>
 </body>
 </html>

@@ -195,3 +195,20 @@ input:focus { border-color: var(--green); }
 .fan-card > div { display: flex; flex-direction: column; }
 .inline-team { display: inline-flex; align-items: center; gap: 8px; }
 .inline-team img { width: 20px; height: 20px; object-fit: contain; }
+
+/* التحديث */
+#s-update .cols { align-items: stretch; }
+.rows { display: flex; flex-direction: column; }
+.row-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.row-line:first-child { border-top: 0; padding-top: 0; }
+.ver-big { font-size: 20px; font-weight: 800; }
+.tag.ver { direction: ltr; unicode-bidi: isolate; font-family: "Inter", sans-serif; font-size: 13px; padding: 3px 12px; color: var(--ink); }
+.tag.ver.gold { color: var(--gold); }
+.up-form label { display: block; color: var(--dim); font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.up-form input { width: 100%; background: var(--bg); margin-bottom: 16px; text-align: left; }
+.up-form input::placeholder { color: var(--faint); font-family: "IBM Plex Sans Arabic", sans-serif; }
+.up-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.soft { padding: 11px 20px; border-radius: 12px; background: var(--panel2); color: var(--ink); font-weight: 600; }
+.soft.danger { color: var(--red); }
+.soft:disabled { opacity: .45; cursor: default; }
+.up-msg { min-height: 1.7em; margin: 10px 0 0; font-size: 14px; }

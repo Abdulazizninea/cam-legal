@@ -6,7 +6,7 @@ const LOGOS = `${SUPA}/storage/v1/object/public/alshilla-logos/`;
 const SESSION = 'cam-admin-session';
 const SEEN = 'cam-admin-seen-feedback';
 const $ = (id) => document.getElementById(id);
-const SECTIONS = ['overview', 'users', 'predict', 'notify', 'issues', 'server'];
+const SECTIONS = ['overview', 'users', 'predict', 'notify', 'issues', 'server', 'update'];
 
 const KIND = { idea: 'فكرة', bug: 'مشكلة', wrong: 'معلومة غلط', other: 'ثاني' };
 const PROVIDER = { apple: 'Apple', google: 'Google', email: 'إيميل' };
@@ -103,6 +103,7 @@ function route() {
   $('s-user').hidden = !uid;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.s === s));
   if (uid) return openUser(uid);
+  if (s === 'update') loadUpdate();
   if (stats) requestAnimationFrame(() => charts(stats)); // الرسم يحتاج عرض القسم الظاهر.
 }
 window.addEventListener('hashchange', route);
@@ -574,3 +575,72 @@ function pickRow(k) {
     <td class="c">${pts ? `<b class="num ${pts.total ? 'up' : 'faint'}">${pts.total}</b>` : '<span class="faint">–</span>'}</td>
   </tr>`;
 }
+
+/* ---------- التحديث (إجباري وتذكير) ---------- */
+const UP_ERR = {
+  bad_version: 'اكتب رقم النسخة كذا: 1.0.3',
+  above_store: 'هالرقم أعلى من النسخة اللي على المتجر، فالناس بتعلق. ما انحفظ شي.',
+  latest_below_min: 'نسخة التذكير لازم تكون نفس الإجباري أو أعلى.',
+  no_store: 'ما وصلنا رقم نسخة المتجر من أبل للحين. جرّب بعد 10 دقايق.',
+};
+let up = null;
+let upDirty = false; // يكتب الحين: التحديث التلقائي كل دقيقة ما يمسح اللي كتبه.
+
+async function upCall(fn, body) {
+  const t = await token();
+  if (!t) { show('login'); return null; }
+  const res = await fetch(`${SUPA}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && data.message) || res.status);
+  return data;
+}
+async function loadUpdate() {
+  try {
+    const v = await upCall('alshilla_admin_app_version');
+    if (v) showUpdate(v);
+  } catch { if (!up) $('up-now').innerHTML = '<p class="bad">ما قدرنا نجيب الوضع. جرّب مرة ثانية.</p>'; }
+}
+function showUpdate(v) {
+  up = v;
+  const ver = (x, cls = '') => (x ? `<span class="tag ver ${cls}">${esc(x)}</span>` : '<span class="tag">مطفي</span>');
+  const num = (x) => `<span class="num">${esc(x)}</span>`;
+  $('up-now').innerHTML = [
+    ['على App Store', v.checked ? `آخر نسخة نازلة للناس · شيّكنا ${ago(v.checked)}` : 'ننتظر رد أبل', v.store ? `<b class="num ver-big">${esc(v.store)}</b>` : '<span class="faint">–</span>'],
+    ['التحديث الإجباري', v.min ? `أي أحد عنده أقدم من ${num(v.min)} ما يقدر يستخدم التطبيق لين يحدّث` : 'الكل يقدر يستخدم التطبيق', ver(v.min, 'gold')],
+    ['التذكير', v.latest ? `اللي عنده أقدم من ${num(v.latest)} تطلع له رسالة «فيه تحديث» (يقدر يتخطاها)` : 'ما تطلع رسالة لأحد', ver(v.latest)],
+  ].map(([title, sub, right]) => `<div class="row-line"><div><span class="cell-main">${title}</span><span class="cell-sub">${sub}</span></div>${right}</div>`).join('');
+  $('up-all').hidden = !v.store;
+  $('up-all').innerHTML = `الكل على ${num(v.store || '')}`;
+  $('up-off').disabled = !v.min && !v.latest;
+  if (!upDirty) { $('up-min').value = v.min || ''; $('up-latest').value = v.latest || ''; }
+}
+async function saveUpdate(min, latest) {
+  // نفس فحص السيرفر، قبل سؤال التأكيد. (السيرفر يعيده دايم.)
+  const parts = (x) => (/^\d{1,4}(\.\d{1,4}){1,2}$/.test(x) ? x.split('.').reduce((sum, k, i) => sum + Number(k) * 10000 ** (2 - i), 0) : NaN);
+  const wrong = [min, latest].some((x) => x && Number.isNaN(parts(x))) ? 'bad_version'
+    : up && up.store && [min, latest].some((x) => x && parts(x) > parts(up.store)) ? 'above_store'
+      : min && latest && parts(latest) < parts(min) ? 'latest_below_min' : null;
+  if (wrong) { $('up-msg').className = 'up-msg bad'; $('up-msg').textContent = UP_ERR[wrong]; return; }
+  // الإجباري يقفل التطبيق على ناس، فنتأكد قبل (إلا لو ما تغيّر).
+  if (min && min !== (up && up.min) && !window.confirm(`أي أحد عنده نسخة أقدم من ${min} بيوقف عنده التطبيق لين يحدّث. تكمّل؟`)) return;
+  const msg = $('up-msg');
+  const buttons = $('up-form').querySelectorAll('button');
+  msg.textContent = '';
+  buttons.forEach((b) => { b.disabled = true; });
+  let saved = null;
+  try {
+    saved = await upCall('alshilla_admin_set_app_version', { p_min: min || null, p_latest: latest || null });
+    msg.className = 'up-msg up';
+    if (saved) msg.textContent = saved.min || saved.latest ? 'انحفظ.' : 'انطفى. ما أحد تطلع له رسالة.';
+  } catch (e) {
+    msg.className = 'up-msg bad';
+    msg.textContent = UP_ERR[e.message] || 'ما انحفظ. جرّب مرة ثانية.';
+  }
+  buttons.forEach((b) => { b.disabled = false; });
+  if (saved) upDirty = false;
+  if (saved || up) showUpdate(saved || up);
+}
+['up-min', 'up-latest'].forEach((id) => $(id).addEventListener('input', () => { upDirty = true; $('up-msg').textContent = ''; }));
+$('up-form').addEventListener('submit', (e) => { e.preventDefault(); saveUpdate($('up-min').value.trim(), $('up-latest').value.trim()); });
+$('up-all').addEventListener('click', () => { if (up && up.store) saveUpdate(up.store, up.store); });
+$('up-off').addEventListener('click', () => saveUpdate('', ''));
