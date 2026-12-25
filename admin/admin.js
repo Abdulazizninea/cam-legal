@@ -427,7 +427,9 @@ function bars(id, days, unit) {
 window.addEventListener('resize', () => { if (stats) charts(stats); });
 
 if (session) load(); else show('login');
-setInterval(() => { if (session) load(); }, 60000);
+// الصفحة مخفية: ما نسأل السيرفر. ولما ترجع نحدّث على طول.
+setInterval(() => { if (session && !document.hidden) load(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (session && !document.hidden) load(); });
 
 /* ---------- صفحة مستخدم ---------- */
 const BADGE = { playmaker: 'صانع اللعب' };
